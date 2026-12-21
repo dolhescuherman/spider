@@ -107,6 +107,30 @@ export default {
   layout({ W, H }, state, options, settings) {
     const margin = Math.max(3, Math.round(W * 0.01));
     const gapRatio = 0.07;
+    const left = Boolean(settings.leftHanded);
+    const piles = {};
+
+    // Fektetett telefon: a talon és a kész sorozatok oldalra kerülnek, az oszlopok a teljes magasságot megkapják.
+    if (W > H * 1.6) {
+      const sideRatio = 1.6;      // az oldalsó sáv szélessége lapszélességben
+      const sideGapRatio = 0.35;
+      const cw = Math.floor(Math.min((W - 2 * margin) / (10 + 9 * gapRatio + sideGapRatio + sideRatio), H / 3.6, 110));
+      const ch = Math.round(cw * 1.4);
+      const gap = Math.max(1, Math.round(cw * gapRatio));
+      const tabW = 10 * cw + 9 * gap;
+      const sideW = Math.round(cw * sideRatio);
+      const sideGap = Math.round(cw * sideGapRatio);
+      const x0 = Math.round((W - (tabW + sideGap + sideW)) / 2) + (left ? sideW + sideGap : 0);
+      const sx = left ? x0 - sideGap - sideW : x0 + tabW + sideGap;
+      const y1 = margin + 2;
+      const stackDx = Math.round(cw * 0.15);
+      const step = Math.round(cw * 0.085);
+      DONE.forEach((d, k) => { piles[d] = { x: sx + k * step, y: y1 + ch + Math.round(cw * 0.3), z: k * 20 }; });
+      piles.stock = { x: left ? sx : sx + sideW - cw, y: y1, fan: 'stacks', size: 10, dx: left ? stackDx : -stackDx };
+      TABLEAU.forEach((t, k) => { piles[t] = { x: x0 + k * (cw + gap), y: y1, fan: 'down', slot: 'empty' }; });
+      return { cw, ch, margin, piles };
+    }
+
     const cw = Math.floor(Math.min((W - 2 * margin) / (10 + 9 * gapRatio), H / 5, 110));
     const ch = Math.round(cw * 1.4);
     const gap = Math.max(1, Math.round(cw * gapRatio));
@@ -114,11 +138,9 @@ export default {
     const col = (k) => x0 + k * (cw + gap);
     const y1 = margin + 2;
     const y2 = y1 + ch + Math.round(cw * 0.24);
-    const left = Boolean(settings.leftHanded);
     const step = Math.round(cw * 0.42);
     const stackDx = Math.round(cw * 0.24);
 
-    const piles = {};
     // A kész sorozatok az egyik sarokban gyűlnek, a talon (osztásonként egy köteg) a másikban.
     DONE.forEach((d, k) => { piles[d] = { x: left ? col(9) - k * step : col(0) + k * step, y: y1, z: k * 20 }; });
     piles.stock = { x: left ? col(0) : col(9), y: y1, fan: 'stacks', size: 10, dx: left ? stackDx : -stackDx };

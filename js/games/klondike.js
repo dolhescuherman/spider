@@ -96,6 +96,38 @@ export default {
   layout({ W, H }, state, options, settings) {
     const margin = Math.max(4, Math.round(W * 0.012));
     const gapRatio = 0.09;
+    const left = Boolean(settings.leftHanded);
+    const show = options.draw === 3 ? 3 : 1;
+    const piles = {};
+
+    // Fektetett telefon: az alappaklik az egyik, a talon a másik oldalra kerül, az oszlopok fentről indulnak.
+    if (W > H * 1.6) {
+      const sideGapRatio = 0.35;
+      const stockRatio = 1 + (show - 1) * 0.32;                 // a talon és a mellé kirakott lapok szélessége
+      const units = 7 + 6 * gapRatio + (2 + gapRatio) + stockRatio + 2 * sideGapRatio;
+      const cw = Math.floor(Math.min((W - 2 * margin) / units, H / 3.6, 120));
+      const ch = Math.round(cw * 1.4);
+      const gap = Math.round(cw * gapRatio);
+      const dx = Math.round(cw * 0.32);
+      const tabW = 7 * cw + 6 * gap;
+      const foundW = 2 * cw + gap;
+      const stockW = cw + (show - 1) * dx;
+      const sideGap = Math.round(cw * sideGapRatio);
+      const start = Math.round((W - (foundW + stockW + tabW + 2 * sideGap)) / 2);
+      // Jobbkezes elrendezés: alappaklik balra, talon jobbra; balkezesnél fordítva.
+      const x0 = start + (left ? stockW : foundW) + sideGap;
+      const foundX = left ? x0 + tabW + sideGap : start;
+      const stockX = left ? start : x0 + tabW + sideGap;
+      const y1 = margin + 2;
+      FOUND.forEach((f, k) => {
+        piles[f] = { x: foundX + (k % 2) * (cw + gap), y: y1 + Math.floor(k / 2) * (ch + gap), slot: 'found' };
+      });
+      piles.stock = { x: left ? stockX : stockX + stockW - cw, y: y1, slot: canRecycle(state, options) ? 'stock' : 'empty' };
+      piles.waste = { x: stockX, y: y1 + ch + 2 * gap, fan: 'h', dx, show };
+      TABLEAU.forEach((t, k) => { piles[t] = { x: x0 + k * (cw + gap), y: y1, fan: 'down', slot: 'king' }; });
+      return { cw, ch, margin, piles };
+    }
+
     const cw = Math.floor(Math.min((W - 2 * margin) / (7 + 6 * gapRatio), H / 5.4, 120));
     const ch = Math.round(cw * 1.4);
     const gap = Math.round(cw * gapRatio);
@@ -103,12 +135,9 @@ export default {
     const col = (k) => x0 + k * (cw + gap);
     const y1 = margin + 2;
     const y2 = y1 + ch + Math.round(cw * 0.24);
-    const left = Boolean(settings.leftHanded);
-    const show = options.draw === 3 ? 3 : 1;
     const dx = Math.round(cw * 0.32);
 
     // Alapból a talon jobb oldalon van (jobb hüvelykujjhoz); balkezes elrendezésben tükrözve.
-    const piles = {};
     FOUND.forEach((f, k) => { piles[f] = { x: col(left ? 3 + k : k), y: y1, slot: 'found' }; });
     piles.stock = { x: col(left ? 0 : 6), y: y1, slot: canRecycle(state, options) ? 'stock' : 'empty' };
     piles.waste = { x: left ? col(1) : col(5) - (show - 1) * dx, y: y1, fan: 'h', dx, show };

@@ -156,6 +156,31 @@ export default {
   layout({ W, H }, state, options, settings) {
     const margin = Math.max(4, Math.round(W * 0.012));
     const gapRatio = 0.08;
+    const left = Boolean(settings.leftHanded);
+    const piles = {};
+    const cells = cellsOf(state.piles);
+
+    // Fektetett telefon: a szabad cellák az egyik, az alappaklik a másik oldalra kerülnek (kettesével egymás alatt).
+    if (W > H * 1.6) {
+      const sideGapRatio = 0.35;
+      const units = 8 + 7 * gapRatio + 2 * (2 + gapRatio) + 2 * sideGapRatio;
+      const cw = Math.floor(Math.min((W - 2 * margin) / units, H / 3.6, 120));
+      const ch = Math.round(cw * 1.4);
+      const gap = Math.max(1, Math.round(cw * gapRatio));
+      const tabW = 8 * cw + 7 * gap;
+      const sideW = 2 * cw + gap;
+      const sideGap = Math.round(cw * sideGapRatio);
+      const start = Math.round((W - (tabW + 2 * sideW + 2 * sideGap)) / 2);
+      const x0 = start + sideW + sideGap;
+      const farX = x0 + tabW + sideGap;
+      const y1 = margin + 2;
+      const grid = (x, k) => ({ x: x + (k % 2) * (cw + gap), y: y1 + Math.floor(k / 2) * (ch + gap) });
+      cells.forEach((c, k) => { piles[c] = { ...grid(left ? farX : start, k), slot: 'cell' }; });
+      FOUND.forEach((f, k) => { piles[f] = { ...grid(left ? start : farX, k), slot: 'found' }; });
+      TABLEAU.forEach((t, k) => { piles[t] = { x: x0 + k * (cw + gap), y: y1, fan: 'down', slot: 'empty' }; });
+      return { cw, ch, margin, piles };
+    }
+
     const cw = Math.floor(Math.min((W - 2 * margin) / (8 + 7 * gapRatio), H / 5.2, 120));
     const ch = Math.round(cw * 1.4);
     const gap = Math.max(1, Math.round(cw * gapRatio));
@@ -163,10 +188,7 @@ export default {
     const col = (k) => x0 + k * (cw + gap);
     const y1 = margin + 2;
     const y2 = y1 + ch + Math.round(cw * 0.24);
-    const left = Boolean(settings.leftHanded);
 
-    const piles = {};
-    const cells = cellsOf(state.piles);
     cells.forEach((c, k) => { piles[c] = { x: col(left ? 8 - cells.length + k : k), y: y1, slot: 'cell' }; });
     FOUND.forEach((f, k) => { piles[f] = { x: col(left ? k : 4 + k), y: y1, slot: 'found' }; });
     TABLEAU.forEach((t, k) => { piles[t] = { x: col(k), y: y2, fan: 'down', slot: 'empty' }; });
