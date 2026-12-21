@@ -1,7 +1,7 @@
 // Offline működés. Az app minden fájlját a telefonra menti, és onnan szolgálja ki.
 // Új változat feltöltésekor a VERSION értékét növelni kell, ebből veszi észre a telefon a frissítést.
 
-const VERSION = '0.7.1';
+const VERSION = '0.7.2';
 const CACHE = 'pasziansz-' + VERSION;
 
 const FILES = [
