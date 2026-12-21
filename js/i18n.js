@@ -224,6 +224,16 @@ const EN = {
   'Juttasd le a kulcsokat a tábla aljára': 'Bring the keys down to the bottom',
   'Teljesítsd mindegyik célt': 'Complete every goal',
   'Nehéz pálya': 'Hard level',
+  'Végtelen mód': 'Endless mode',
+  'Ezeket a pályákat a gép állítja össze, és előre le is játssza őket. A nehézség a te eredményeidhez igazodik.':
+    'These levels are put together by the game, which also plays them through in advance. The difficulty follows your results.',
+  'A {0}. pálya után nyílik meg: ott már a gép állítja össze a pályákat, és sosem fogynak el.':
+    'Opens after level {0}: from there the game puts the levels together, and they never run out.',
+  'Megnyílt a végtelen mód: innen a gép állítja össze a pályákat, és sosem fogynak el.':
+    'Endless mode is open: from here the game puts the levels together, and they never run out.',
+  'Készül a pálya…': 'Building the level…',
+  'A gép most állítja össze, és előre le is játssza, hogy biztosan megnyerhető legyen.':
+    'The game is putting it together and playing it through in advance, to make sure it can be won.',
   'Lejárt egy időzített kő': 'A timed gem ran out',
   'Nincs több lehetséges lépés': 'No possible moves left',
   'A ládát a mellette létrejövő egyezés töri fel. A villám és a bomba is eltalálja.':

@@ -272,6 +272,17 @@ const SECTIONS = [
         ['Több cél: ha egy pályán több cél is van, mindegyik kell. A piros ponttal jelölt pályák szándékosan nehezek.',
           'Several goals: if a level has more than one goal, you need them all. Levels marked with a red dot are hard on purpose.'],
       ]],
+      ['h', 'Végtelen mód (a 60. pálya után)', 'Endless mode (after level 60)'],
+      ['ul', [
+        ['A 60. pálya után a pályákat a gép állítja össze a meglévő akadályokból. Sosem fogynak el, és egy adott számú pálya mindig ugyanaz.',
+          'After level 60 the game puts the levels together from the existing obstacles. They never run out, and a level with a given number is always the same.'],
+        ['Minden pályát előre lejátszik egy gépi játékos: ebből jön a lépéskeret és a csillaghatár. Olyan kezdőállást kapsz, amelyből a gép a lépéskereten belül nyert.',
+          'Every level is played through in advance by a computer player: that sets the move limit and the star thresholds. You get a starting position from which the computer won within the move limit.'],
+        ['Tízes körökben jönnek: a kör közepén egy nehéz, a végén egy nagyon nehéz pálya (piros ponttal), utánuk egy könnyebb.',
+          'They come in rounds of ten: a hard level in the middle and a very hard one at the end (red dot), each followed by an easier one.'],
+        ['A nehézség a te eredményeidhez igazodik: ha sorra elsőre nyersz, a következő pályák lépéskerete szűkebb lesz; ha egy pályán sokszor elakadsz, a következők engednek. A már elkészült pályán ez nem változtat.',
+          'The difficulty follows your results: if you keep winning at the first try, the next levels get a tighter move limit; if you get stuck on a level many times, the next ones ease off. A level that is already built does not change.'],
+      ]],
       ['h', 'Pontok és csillagok', 'Points and stars'],
       ['ul', [
         ['Minden eltüntetett kő 20 pont. Láncreakcióban – amikor a leeső kövek újabb egyezést adnak – a második kör kétszer, a harmadik háromszor annyit ér.',

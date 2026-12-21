@@ -546,3 +546,41 @@
 @media (prefers-reduced-motion: reduce) {
   .g-ob.moss > svg, .gem[data-k="5"] > .gbody { animation: none; }
 }
+
+/* ---------- Végtelen mód ---------- */
+
+.g-sep {
+  grid-column: 1 / -1;
+  margin: 12px 0 2px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 211, 90, 0.45);
+  background: linear-gradient(135deg, rgba(124, 92, 255, 0.34), rgba(255, 95, 168, 0.22));
+}
+.g-sep b { display: block; font-size: 1.1rem; font-weight: 800; color: var(--gold); }
+.g-sep b::before { content: "∞  "; }
+.g-sep span { display: block; margin-top: 4px; color: var(--ink-dim); font-size: 0.92rem; line-height: 1.35; }
+.g-sep.locked { border-color: rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.05); }
+.g-sep.locked b { color: var(--ink-dim); }
+
+.g-making {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+}
+.g-making h2 { margin: 6px 0 0; font-size: 1.3rem; }
+.g-making p { margin: 0; max-width: 30ch; color: var(--ink-dim); }
+.g-spin { width: 84px; height: 84px; animation: g-turn 2.4s ease-in-out infinite; }
+.g-spin .gicon { width: 84px; height: 84px; }
+.g-bar.wait { width: min(260px, 70vw); height: 10px; margin: 12px 0 0; }
+.g-bar.wait .g-fill { transition: width 0.25s ease-out; }
+@keyframes g-turn {
+  0%, 100% { transform: scale(0.92) rotate(-8deg); }
+  50% { transform: scale(1.06) rotate(8deg); }
+}
+@media (prefers-reduced-motion: reduce) { .g-spin { animation: none; } }

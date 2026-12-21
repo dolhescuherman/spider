@@ -141,6 +141,16 @@ Hogyan készül:
 - 31–40: az akadályok egyenként, magyarázattal; 41–50: keverve; 51–60: szűk lépéskerettel. A belövő gépi játékos átjutása a 31. pályán kb. 90%, a 60.-on kb. 30%.
 - Amit a versenytársakból szándékosan **nem** vettünk át: életek, várakozás, megvehető segítségek, reklám.
 
+**Végtelen mód (0.10.0).** A 60. pálya után a pályákat a gép gyártja, így sosem fogynak el.
+- **Terv:** a pálya számából mindig ugyanaz a tábla áll elő (méret, alak, 1–4 féle akadály tükrös mintákban, 1–3 cél).
+- **Bemérés:** egy gépi játékos 30 próbajátszmát játszik rajta. Ebből jön a lépéskeret és a csillaghatár. Ami túl könnyű, túl hosszú vagy megnyerhetetlen, kiesik, és jön a következő változat.
+- **Ellenőrzött kezdőállás:** a játékos csak olyan kezdőállást kap, amelyből a gép a lépéskereten belül nyert.
+- **Ritmus:** tízes körök – a kör közepén nehéz, a végén nagyon nehéz pálya, utánuk egy könnyebb.
+- **Igazodó nehézség:** ha a játékos sorra elsőre nyer, a következő pályák lépéskerete szűkül; ha sokszor elakad, enged. Nyíltan, a szabályoknál leírva; a már elkészült pályán nem változtat (nincs ajándék győzelem).
+- **Háttérgyártás:** a következő pálya külön szálon készül, amíg az előzőt játsszák; ha a telefon ezt nem tudja, a fő szálon, haladásjelzővel.
+- A legyártott pályák adatai a telefonon tárolódnak (a legutóbbi 240).
+- Hátralévő ötletek a megtartáshoz, fontossági sorrendben: győzelmi sorozat és napi pálya; megszerezhető segítségek; új alapforma (2×2-es egyezés).
+
 ## 6. Beállítások
 
 - játékos neve
@@ -188,7 +198,8 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 9 | Sakk: gépi ellenfél három szinttel — **kész** | a gép mindhárom szinten szabályosan és pár másodpercen belül lép |
 | 10 | Feltöltés a GitHubra (csak itt, a végén) — **kész**; telepítés a két telefonra, lapméret és húzás kipróbálása — hátravan | mindkét telefonon ikonról indul és net nélkül is megy |
 | 11 | Ékkövek: hármas-egyezős játék 30 pályával — **kész, fent van (0.8.0)** | a 30 pálya végigjátszható, menthető, magyarul és angolul is megjelenik |
-| 12 | Ékkövek bővítése: öt akadály, összetett célok, 60 pálya — **a gépen kész (0.9.0)** | mind a 60 pálya végigjátszható; a régi mentések és eredmények megmaradnak |
+| 12 | Ékkövek bővítése: öt akadály, összetett célok, 60 pálya — **kész, fent van (0.9.0)** | mind a 60 pálya végigjátszható; a régi mentések és eredmények megmaradnak |
+| 13 | Ékkövek végtelen módja: gyártott, előre lejátszott pályák a 60. után — **a gépen kész (0.10.0)** | a 60. után mindig van következő pálya; a nehézség igazodik a játékoshoz |
 
 ## 9. Kipróbálás
 

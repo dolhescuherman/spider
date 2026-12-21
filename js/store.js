@@ -41,7 +41,7 @@ function defaults() {
       stats: {},
     },
     // Ékkövek: pályánként a legjobb eredmény (csillagok, pontszám) és a félbehagyott pálya.
-    gems: { levels: {}, save: null },
+    gems: { levels: {}, save: null, gen: {}, adj: 0, fails: { n: 0, count: 0 } },
   };
 }
 
@@ -60,6 +60,9 @@ export function emptyStats() {
 }
 
 function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
+
+const MAX_LEVEL = 99999;   // az Ékkövek pályaszámának felső határa (a végtelen mód miatt bőven mérve)
+const GEN_KEEP = 240;      // ennyi legyártott pálya adata marad eltárolva
 
 // A betöltött adatot ráolvasztja az alapértékekre, így egy régebbi mentésből hiányzó mező sem okoz hibát.
 function merge(base, extra) {
@@ -118,15 +121,25 @@ function clean(data) {
   for (const key of Object.keys(isObj(gm.levels) ? gm.levels : {})) {
     const n = Number(key);
     const x = gm.levels[key];
-    if (!Number.isInteger(n) || n < 1 || n > 999 || !isObj(x)) continue;
+    if (!Number.isInteger(n) || n < 1 || n > MAX_LEVEL || !isObj(x)) continue;
     gemLevels[n] = {
       stars: Math.min(3, Math.max(1, Math.round(Number(x.stars)) || 1)),
       best: Math.max(0, Math.round(Number(x.best)) || 0),
     };
   }
+  // A végtelen mód legyártott pályái (lépéskeret, csillaghatárok, kezdőállások) és a nehézség igazítása.
+  const gen = {};
+  for (const key of Object.keys(isObj(gm.gen) ? gm.gen : {}).slice(-GEN_KEEP)) {
+    const n = Number(key);
+    if (Number.isInteger(n) && n >= 1 && n <= MAX_LEVEL && isObj(gm.gen[key])) gen[n] = gm.gen[key];
+  }
+  const fails = isObj(gm.fails) ? gm.fails : {};
   d.gems = {
     levels: gemLevels,
     save: isObj(gm.save) && Number.isInteger(gm.save.n) && isObj(gm.save.st) ? gm.save : null,
+    gen,
+    adj: Math.min(0.25, Math.max(-0.25, Number(gm.adj) || 0)),
+    fails: { n: Number.isInteger(fails.n) ? fails.n : 0, count: Math.min(99, Math.max(0, Math.round(Number(fails.count)) || 0)) },
   };
   return d;
 }
@@ -319,6 +332,38 @@ export function putGemsSave(data) {
 export function clearGemsSave() {
   if (!state.gems.save) return;
   state.gems.save = null;
+  persist();
+}
+
+// Összes megszerzett csillag, és a legmagasabb teljesített pálya száma.
+export function gemsTotals() {
+  let stars = 0;
+  let top = 0;
+  for (const key of Object.keys(state.gems.levels)) {
+    stars += state.gems.levels[key].stars;
+    top = Math.max(top, Number(key));
+  }
+  return { stars, top };
+}
+
+// A végtelen mód egy legyártott pályájának adatai (vagy null, ha még nem készült el).
+export function gemsGen(n) { return state.gems.gen[n] || null; }
+
+export function putGemsGen(n, data) {
+  const gen = { ...state.gems.gen, [n]: data };
+  // Csak a legutóbbi pályák maradnak eltárolva; egy régebbit újrajátszáskor a gép újra elkészít.
+  const keys = Object.keys(gen).map(Number).sort((a, b) => a - b);
+  for (const key of keys.slice(0, Math.max(0, keys.length - GEN_KEEP))) delete gen[key];
+  state.gems.gen = gen;
+  persist();
+}
+
+// A végtelen mód nehézségének igazítása: `adj` az eltolás, `fails` az éppen próbált pálya bukásai.
+export function gemsTune() { return { adj: state.gems.adj, fails: state.gems.fails }; }
+
+export function putGemsTune(adj, fails) {
+  state.gems.adj = adj;
+  state.gems.fails = fails;
   persist();
 }
 

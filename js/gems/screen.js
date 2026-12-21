@@ -5,6 +5,8 @@ import { h, s, confirmDialog } from '../dom.js';
 import { t } from '../i18n.js';
 import { feedback } from '../sound.js';
 import { LEVELS } from './levels.js';
+import { FIRST, isHard } from './endless.js';
+import { levelFor, ensure, unwatch, prepare, noteWin, noteLoss } from './supply.js';
 import {
   createGame, restoreGame, applyMove, finale, result, starsFor, bestMove, levelMap, goalsOf,
   iceLeft, cratesLeft, mossLeft, keysLeft,
@@ -15,6 +17,8 @@ const sleep = (ms) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)
 const overlay = () => document.getElementById('overlay');
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] >>> 0;
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '\u202f');
+
+const ENDLESS_SHOWN = 60;   // a végtelen módból ennyi legutóbbi pálya látszik a pályaválasztón
 
 const PRAISE = ['', '', 'Szép!', 'Szuper!', 'Remek!', 'Fantasztikus!'];
 
@@ -64,16 +68,17 @@ function goalChips(level) {
 // ---------- Pályaválasztó ----------
 
 function mapScreen(ctx) {
-  const unlocked = store.gemsUnlocked(LEVELS.length);
+  const unlocked = store.gemsUnlocked(Infinity);
   const save = store.getGemsSave();
-  let stars = 0;
-  const nodes = LEVELS.map((level, k) => {
-    const n = k + 1;
+  const totals = store.gemsTotals();
+  const endless = unlocked >= FIRST;
+  if (endless) prepare(unlocked);   // a soron következő gyártott pálya készüljön, amíg a játékos nézelődik
+
+  const node = (n, hard) => {
     const record = store.gemsLevel(n);
-    if (record) stars += record.stars;
     const open = n <= unlocked;
     return h('button', {
-      class: 'g-node' + (open ? (record ? ' done' : ' next') : ' locked') + (level.hard ? ' hard' : ''),
+      class: 'g-node' + (open ? (record ? ' done' : ' next') : ' locked') + (hard ? ' hard' : ''),
       type: 'button',
       disabled: !open,
       'aria-label': t('{0}. pálya', n),
@@ -85,10 +90,28 @@ function mapScreen(ctx) {
       : s('svg', { class: 'g-lock', viewBox: '0 0 24 24', 'aria-hidden': 'true' },
         s('path', { d: 'M7 10V7a5 5 0 0110 0v3h1.5a1 1 0 011 1v8a1 1 0 01-1 1h-13a1 1 0 01-1-1v-8a1 1 0 011-1zm2 0h6V7a3 3 0 00-6 0z' })),
     save && save.n === n ? h('i', { class: 'g-dot' }) : null);
-  });
+  };
+
+  const byNumber = new Map();
+  const nodes = LEVELS.map((level, k) => { const el = node(k + 1, level.hard); byNumber.set(k + 1, el); return el; });
+
+  // Végtelen mód: a legutóbbi pályák látszanak, és néhány még zárt, hogy látsszon: van tovább.
+  const more = [];
+  if (endless) {
+    for (let n = Math.max(FIRST, unlocked - ENDLESS_SHOWN + 1); n <= unlocked + 4; n++) {
+      const el = node(n, isHard(n));
+      byNumber.set(n, el);
+      more.push(el);
+    }
+  }
+  const divider = h('div', { class: 'g-sep' + (endless ? '' : ' locked') },
+    h('b', null, 'Végtelen mód'),
+    h('span', null, endless
+      ? 'Ezeket a pályákat a gép állítja össze, és előre le is játssza őket. A nehézség a te eredményeidhez igazodik.'
+      : t('A {0}. pálya után nyílik meg: ott már a gép állítja össze a pályákat, és sosem fogynak el.', LEVELS.length)));
 
   // A soron következő pálya legyen szem előtt, ne kelljen odagörgetni.
-  const current = nodes[Math.min(unlocked, nodes.length) - 1];
+  const current = byNumber.get(unlocked) || nodes[nodes.length - 1];
   requestAnimationFrame(() => { if (current.isConnected) current.scrollIntoView({ block: 'center' }); });
 
   return h('div', { class: 'screen gems' },
@@ -96,17 +119,43 @@ function mapScreen(ctx) {
     h('header', { class: 'topbar' },
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Vissza', onclick: () => ctx.back() }, '‹'),
       h('h1', null, 'Ékkövek'),
-      h('span', { class: 'g-total' }, starSvg('on'), stars + ' / ' + LEVELS.length * 3),
+      h('span', { class: 'g-total' }, starSvg('on'), totals.stars + ' / ' + Math.max(LEVELS.length, totals.top) * 3),
       h('button', { class: 'icon-btn help', type: 'button', 'aria-label': 'Szabályok', onclick: () => ctx.go('rules/gems') }, '?')),
     h('main', { class: 'scroll' }, h('div', { class: 'wrap' },
       h('p', { class: 'g-lead' }, 'Cserélj meg két szomszédos követ, hogy legalább három egyforma kerüljön egy sorba.'),
-      h('div', { class: 'g-map' }, nodes))));
+      h('div', { class: 'g-map' }, nodes, divider, more))));
+}
+
+// ---------- Várakozás egy gyártott pályára ----------
+
+// Csak akkor látszik, ha a pálya még nem készült el a háttérben (például az első megnyitáskor).
+function makingScreen(ctx, n) {
+  const fill = h('i', { class: 'g-fill' });
+  const onProgress = (x) => { fill.style.width = Math.round(x * 100) + '%'; };
+  const toMap = () => {
+    if (history.state && history.state.inside) { history.back(); return; }
+    history.replaceState(null, '', '#/gems');
+    ctx.rerender();
+  };
+  const screen = h('div', { class: 'screen gems' },
+    gemSprite(),
+    h('header', { class: 'topbar' },
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Pályák', onclick: toMap }, '‹'),
+      h('h1', null, t('{0}. pálya', n))),
+    h('main', { class: 'g-making' },
+      h('div', { class: 'g-spin' }, gemIcon(n % 5)),
+      h('h2', null, 'Készül a pálya…'),
+      h('p', null, 'A gép most állítja össze, és előre le is játssza, hogy biztosan megnyerhető legyen.'),
+      h('div', { class: 'g-bar wait' }, fill)));
+  ensure(n, onProgress).then(() => { if (screen.isConnected) ctx.rerender(); });
+  screen.cleanup = () => unwatch(n, onProgress);
+  return screen;
 }
 
 // ---------- Játék ----------
 
-function playLevel(ctx, n) {
-  const level = LEVELS[n - 1];
+function playLevel(ctx, n, level) {
+  prepare(n + 1);   // a következő gyártott pálya a háttérben készül, amíg ez tart
   const settings = store.get().settings;
   const speed = settings.anim === 'off' ? 0 : settings.anim === 'fast' ? 0.55 : 1;
   const pause = (ms) => sleep(ms * speed);
@@ -538,10 +587,11 @@ function playLevel(ctx, n) {
     }
     over = true;
     store.clearGemsSave();
-    if (outcome === 'lost') return { outcome };
+    if (outcome === 'lost') { noteLoss(n); return { outcome }; }
     const steps = finale(st);
     const stars = starsFor(level, st.score);
     const old = store.gemsLevel(n);
+    noteWin(n);
     store.recordGems(n, stars, st.score);
     return { outcome, steps, stars, score: st.score, record: Boolean(old) && st.score > old.best, best: Math.max(st.score, old ? old.best : 0) };
   }
@@ -711,10 +761,10 @@ function playLevel(ctx, n) {
   }
 
   function winDialog({ stars, score, record, best }) {
-    const last = n === LEVELS.length;
+    const opened = n === LEVELS.length;   // az utolsó kézzel tervezett pálya: innen a végtelen mód jön
     [1, 2, 3].filter((k) => k <= stars).forEach((k) => setTimeout(() => feedback('star', settings, k), 220 * k));
     return dialog(t('Pálya teljesítve!'), (close) => [
-      h('h2', null, last ? 'Minden pálya kész!' : 'Pálya teljesítve!'),
+      h('h2', null, 'Pálya teljesítve!'),
       h('div', { class: 'g-bigstars' }, [1, 2, 3].map((k) => {
         const el = starSvg(k <= stars ? 'on' : null);
         el.style.animationDelay = k * 0.22 + 's';
@@ -724,9 +774,10 @@ function playLevel(ctx, n) {
         h('div', null, h('b', null, fmt(score)), h('span', null, 'Pontszám')),
         h('div', null, h('b', null, fmt(best)), h('span', null, 'Legjobb'))),
       record ? h('div', { class: 'records' }, 'Új rekord!') : null,
+      opened ? h('p', { class: 'g-tip' }, 'Megnyílt a végtelen mód: innen a gép állítja össze a pályákat, és sosem fogynak el.') : null,
       h('div', { class: 'stack' },
-        last ? null : h('button', { class: 'btn primary wide', type: 'button', onclick: () => close('next') }, 'Következő pálya'),
-        h('button', { class: 'btn wide' + (last ? ' primary' : ''), type: 'button', onclick: () => close('again') }, 'Újra'),
+        h('button', { class: 'btn primary wide', type: 'button', onclick: () => close('next') }, 'Következő pálya'),
+        h('button', { class: 'btn wide', type: 'button', onclick: () => close('again') }, 'Újra'),
         h('button', { class: 'btn wide', type: 'button', onclick: () => close('map') }, 'Pályák'))]);
   }
 
@@ -754,7 +805,9 @@ function playLevel(ctx, n) {
     clearHint();
     const save = store.getGemsSave();
     if (save && save.n === n) store.clearGemsSave();
-    st = createGame(level, newSeed());
+    // A gyártott pályán a kezdőállás azok közül kerül ki, amelyekből a gép a lépéskereten belül nyert.
+    const seeds = level.seeds || [];
+    st = createGame(level, seeds.length ? seeds[newSeed() % seeds.length] : newSeed());
     syncView();
     build();
     hud();
@@ -765,6 +818,7 @@ function playLevel(ctx, n) {
     if (!over && st.used > 0) {
       const yes = await confirmDialog({ title: 'Újrakezded a pályát?', text: 'A mostani állás elvész.', ok: 'Újra' });
       if (!yes || !screen.isConnected) return;
+      noteLoss(n);   // a feladott próbálkozás is próbálkozás
     }
     start();
   }
@@ -816,16 +870,15 @@ function playLevel(ctx, n) {
 
 export function gemsScreen(ctx, arg) {
   const n = Number(arg);
-  if (Number.isInteger(n) && n >= 1 && n <= store.gemsUnlocked(LEVELS.length)) return playLevel(ctx, n);
+  if (Number.isInteger(n) && n >= 1 && n <= store.gemsUnlocked(Infinity)) {
+    const level = levelFor(n);
+    return level ? playLevel(ctx, n, level) : makingScreen(ctx, n);
+  }
   return mapScreen(ctx);
 }
 
 // A főmenü csempéjéhez: hány csillag van meg, és van-e félbehagyott pálya.
 export function gemsProgress() {
-  let stars = 0;
-  for (let n = 1; n <= LEVELS.length; n++) {
-    const record = store.gemsLevel(n);
-    if (record) stars += record.stars;
-  }
-  return { stars, max: LEVELS.length * 3, saved: Boolean(store.getGemsSave()) };
+  const totals = store.gemsTotals();
+  return { stars: totals.stars, max: Math.max(LEVELS.length, totals.top) * 3, saved: Boolean(store.getGemsSave()) };
 }
