@@ -215,6 +215,7 @@ const EN = {
   'Újrakezded a pályát?': 'Restart the level?',
   'A mostani állás elvész.': 'The current position will be lost.',
   'Nincs több lépés – keverés': 'No moves left – shuffling',
+  'Új: négy egyforma kő négyzetben üstököst ad. Az üstökös oda repül, ahol a célhoz a legtöbbet segít.': 'New: four gems of a kind in a square make a comet. The comet flies to where it helps the goal most.',
   'Kalapács': 'Hammer',
   'Keverés': 'Shuffle',
   '+3 lépés': '+3 moves',

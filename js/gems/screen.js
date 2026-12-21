@@ -10,7 +10,7 @@ import { levelFor, ensure, unwatch, prepare, beginAttempt, endAttempt, abandonAt
 import { KINDS, NAMES, chestLeft, openChests, dailyGift, listText } from './boost.js';
 import {
   createGame, restoreGame, applyMove, finale, result, starsFor, bestMove, levelMap, goalsOf, addBonus,
-  iceLeft, cratesLeft, mossLeft, keysLeft, useHammer, useShuffle, addMoves, MAX_PLUS,
+  iceLeft, cratesLeft, mossLeft, keysLeft, useHammer, useShuffle, addMoves, MAX_PLUS, COMET,
 } from './engine.js';
 import { gemSprite, gemEl, dressGem, gemIcon, starSvg, obEl, setOb, obIcon, setTimer, boostIcon, GEM_COLORS } from './art.js';
 
@@ -27,6 +27,7 @@ const STREAK_TEXT = ['Nyerj meg egy új pályát', 'Jutalom: villám', 'Jutalom:
 const GIFT_TEXT = ['', 'Sorozatjutalom: egy villámmal indulsz', 'Sorozatjutalom: villámmal és bombával indulsz', 'Sorozatjutalom: villámmal, bombával és prizmával indulsz'];
 
 const PRAISE = ['', '', 'Szép!', 'Szuper!', 'Remek!', 'Fantasztikus!'];
+const FLIGHT = 260;         // ennyi ideig repül az üstökös a célpontjáig (ms, teljes animációnál)
 
 const GOAL_TEXT = {
   ice: 'Törd fel az összes jeget',
@@ -432,6 +433,17 @@ function playLevel(ctx, n, level) {
         if (zap) zap.style.animationDelay = Math.min(240, k * 12) + 'ms';
       });
     } else if (e.t === 'all') fx('fx-flash', 0, 0, cols * cell, rows * cell, 700);
+    else if (e.t === 'comet' && e.to >= 0) {
+      // Fénypont repül a kőtől a célpontig, ott felvillan.
+      const el = fx('fx-comet', (c + 0.5) * cell, (r + 0.5) * cell, 0, 0, FLIGHT * speed + 80);
+      if (el) {
+        el.style.setProperty('--dx', ((colOf(e.to) - c) * cell).toFixed(1) + 'px');
+        el.style.setProperty('--dy', ((rowOf(e.to) - r) * cell).toFixed(1) + 'px');
+        el.style.animationDuration = Math.round(FLIGHT * speed) + 'ms';
+      }
+      const tk = token;
+      setTimeout(() => { if (tk === token) fx('fx-zap', colOf(e.to) * cell, rowOf(e.to) * cell, cell, cell, 500); }, FLIGHT * speed);
+    }
   }
 
   function banner(text, cls) {
@@ -444,37 +456,62 @@ function playLevel(ctx, n, level) {
   // ---------- A motor lépéseinek lejátszása ----------
 
   function showClear(step) {
-    for (const e of step.effects) effect(e);
+    // Amit egy üstökös talál el, az csak a becsapódáskor tűnik el (addig repül a fénypont).
+    const flights = step.effects.filter((e) => e.t === 'comet' && e.to >= 0);
+    const wait = flights.length ? Math.round(FLIGHT * speed) : 0;
+    const carried = step.effects.some((e) => e.late);          // az üstökös villámot vagy bombát vitt magával
+    const hitAt = new Set(flights.map((e) => e.to));
+    const fromAt = new Set(flights.map((e) => e.i));
+    const tk = token;
+    const at = (i, fn) => {
+      if (!wait || !(carried ? !fromAt.has(i) : hitAt.has(i))) { fn(); return; }
+      setTimeout(() => { if (tk === token && screen.isConnected) { fn(); hud(); } }, wait);
+    };
+    for (const e of step.effects) {
+      if (e.late && wait) setTimeout(() => { if (tk === token && screen.isConnected) effect(e); }, wait);
+      else effect(e);
+    }
     for (const x of step.cells) {
-      const el = els.get(x.id);
-      if (!el) continue;
-      els.delete(x.id);
-      el.classList.add('pop');
-      const pal = GEM_COLORS[Number(el.dataset.c)];
-      burst(x.i, pal ? pal.light : '#ffffff', 5);
-      setTimeout(() => el.remove(), 250 * speed + 20);
+      at(x.i, () => {
+        const el = els.get(x.id);
+        if (!el) return;
+        els.delete(x.id);
+        el.classList.add('pop');
+        const pal = GEM_COLORS[Number(el.dataset.c)];
+        burst(x.i, pal ? pal.light : '#ffffff', 5);
+        setTimeout(() => el.remove(), 250 * speed + 20);
+      });
     }
     for (const x of step.ice) {
-      setIce(tiles[x.i], x.left);
-      burst(x.i, '#e4f5ff', 4);
-      view.ice--;
+      at(x.i, () => {
+        setIce(tiles[x.i], x.left);
+        burst(x.i, '#e4f5ff', 4);
+        view.ice--;
+      });
     }
     for (const x of step.locks) {
-      if (x.left === 0) dropOb('chain', x.i);
-      burst(x.i, '#dfe6f2', 6);
+      at(x.i, () => {
+        if (x.left === 0) dropOb('chain', x.i);
+        burst(x.i, '#dfe6f2', 6);
+      });
     }
     for (const x of step.blocks) {
-      const el = obs.crate.get(x.i);
-      if (el) view.crate -= Number(el.dataset.n) - x.left;
-      if (x.left === 0) dropOb('crate', x.i);
-      else if (el) { setOb(el, 'crate', x.left); shake(el); }
-      burst(x.i, '#e2ab68', 6);
+      at(x.i, () => {
+        const el = obs.crate.get(x.i);
+        if (el) view.crate -= Number(el.dataset.n) - x.left;
+        if (x.left === 0) dropOb('crate', x.i);
+        else if (el) { setOb(el, 'crate', x.left); shake(el); }
+        burst(x.i, '#e2ab68', 6);
+      });
     }
     for (const i of step.moss) {
-      dropOb('moss', i);
-      view.moss--;
-      burst(i, '#8fe36b', 6);
+      at(i, () => {
+        dropOb('moss', i);
+        view.moss--;
+        burst(i, '#8fe36b', 6);
+      });
     }
+    if (step.made.some((m) => m.k === COMET)) store.setGemsComet();
     for (const p of step.pops) {
       const el = fx('fx-pts', (colOf(p.i) + 0.5) * cell, (rowOf(p.i) + 0.5) * cell, 0, 0, 820);
       if (!el) continue;
@@ -608,7 +645,10 @@ function playLevel(ctx, n, level) {
   async function run(steps, my) {
     for (const step of steps) {
       if (!alive(my)) return;
-      if (step.type === 'clear') { showClear(step); await pause(step.effects.length ? 340 : 250); }
+      if (step.type === 'clear') {
+        showClear(step);
+        await pause((step.effects.length ? 340 : 250) + (step.effects.some((e) => e.t === 'comet' && e.to >= 0) ? FLIGHT : 0));
+      }
       else if (step.type === 'fall') await showFall(step);
       else if (step.type === 'shuffle') await showShuffle(step);
       else if (step.type === 'convert') await showConvert(step, my);
@@ -926,6 +966,9 @@ function playLevel(ctx, n, level) {
       bonus ? h('p', { class: 'g-gift' }, GIFT_TEXT[bonus]) : null,
       tried[0] ? h('p', { class: 'g-tries' }, t('Eddig {0} próbálkozás, ebből {1} nyert', tried[0], tried[1])) : null,
       level.tip ? h('p', { class: 'g-tip' }, level.tip) : null,
+      // Amíg a játékos nem csinált üstököst, a tipp nélküli pályák elején szól róla.
+      !level.tip && n >= 4 && level.square !== false && !store.gemsComet()
+        ? h('p', { class: 'g-tip' }, 'Új: négy egyforma kő négyzetben üstököst ad. Az üstökös oda repül, ahol a célhoz a legtöbbet segít.') : null,
       h('div', { class: 'actions single' },
         h('button', { class: 'btn primary', type: 'button', onclick: () => close(null) }, 'Kezdés'))]);
   }
@@ -1048,6 +1091,8 @@ function playLevel(ctx, n, level) {
     hud();
     stockHud();
   } else {
+    // Ha volt itt mentés, de nem tölthető vissza (régebbi változatból maradt), az nem számít feladásnak.
+    if (save && save.n === n && store.gemsOpen() === n) store.setGemsOpen(0);
     start();
     intro();
   }

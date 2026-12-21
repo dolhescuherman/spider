@@ -3,7 +3,7 @@
 // A hat kő alakja is más, nem csak a színe, így színtévesztő szemmel is megkülönböztethetők.
 
 import { h, s } from '../dom.js';
-import { LINE_H, LINE_V, BOMB, PRISM, KEY } from './engine.js';
+import { LINE_H, LINE_V, BOMB, PRISM, KEY, COMET } from './engine.js';
 
 export const GEM_NAMES = ['rubin', 'borostyán', 'topáz', 'smaragd', 'zafír', 'ametiszt'];
 
@@ -187,6 +187,13 @@ export function gemSprite() {
       s('g', { transform: 'translate(50 48)' },
         s('circle', { r: 30, fill: 'none', stroke: '#1b1340', 'stroke-opacity': 0.5, 'stroke-width': 9.5 }),
         s('circle', { r: 30, fill: 'none', stroke: '#fff', 'stroke-width': 6, 'stroke-dasharray': '10.2 5.5', 'stroke-linecap': 'round' }))),
+    // üstökös: fehér, négyágú csillag, mögötte három kisebbedő pötty a csóva
+    s('symbol', { id: 'ov-comet', ...box },
+      s('g', { transform: 'translate(50 48)' },
+        [[-21, 23, 7], [-32, 33, 5], [-40, 41, 3.4]].map(([x, y, r]) =>
+          s('circle', { cx: x, cy: y, r, fill: '#fff', 'fill-opacity': 0.92, stroke: '#1b1340', 'stroke-opacity': 0.55, 'stroke-width': 2 })),
+        s('path', { d: 'M4-34 11-11 34-4 11 3 4 26-3 3-26-4-3-11z', fill: '#fff', stroke: '#1b1340', 'stroke-opacity': 0.6, 'stroke-width': 2.4, 'stroke-linejoin': 'round' }),
+        s('circle', { cx: 4, cy: -4, r: 4.2, fill: '#2a1d63', 'fill-opacity': 0.45 }))),
     s('symbol', { id: 'g-star', viewBox: '0 0 24 24' },
       s('path', { d: 'M12 2.4l2.9 6.1 6.7.9-4.9 4.7 1.2 6.7L12 17.6l-5.9 3.2 1.2-6.7L2.4 9.4l6.7-.9z' })));
 }
@@ -200,6 +207,7 @@ export function dressGem(el, gem) {
   const parts = [useSvg('gbody', gem.k === PRISM ? 'gem-p' : gem.k === KEY ? 'gem-key' : 'gem-' + gem.c)];
   if (gem.k === LINE_H || gem.k === LINE_V) parts.push(useSvg('gov line', gem.k === LINE_V ? 'ov-line-v' : 'ov-line'));
   if (gem.k === BOMB) parts.push(useSvg('gov bomb', 'ov-bomb'));
+  if (gem.k === COMET) parts.push(useSvg('gov comet', 'ov-comet'));
   el.replaceChildren(...parts);
   setTimer(el, gem.t);
 }

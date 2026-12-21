@@ -45,7 +45,7 @@ function defaults() {
       levels: {}, save: null, gen: {}, adj: 0, fails: { n: 0, count: 0 },
       tries: {}, open: 0, streak: { now: 0, best: 0 },
       daily: { days: {}, now: 0, best: 0, last: 0, gen: null },
-      boost: { hammer: 1, shuffle: 1, moves: 1 }, chest: 0,
+      boost: { hammer: 1, shuffle: 1, moves: 1 }, chest: 0, comet: false,
     },
   };
 }
@@ -178,6 +178,7 @@ function clean(data) {
       ? { hammer: Math.min(99, whole(gm.boost.hammer)), shuffle: Math.min(99, whole(gm.boost.shuffle)), moves: Math.min(99, whole(gm.boost.moves)) }
       : { hammer: 1, shuffle: 1, moves: 1 },
     chest: whole(gm.chest),
+    comet: gm.comet === true,   // csinált-e már üstököst (addig a pálya elején szól róla)
   };
   return d;
 }
@@ -457,6 +458,15 @@ export function takeGemsBoost(kind) {
   state.gems.boost = { ...state.gems.boost, [kind]: state.gems.boost[kind] - 1 };
   persist();
   return true;
+}
+
+// Csinált-e már a játékos üstököst.
+export function gemsComet() { return state.gems.comet; }
+
+export function setGemsComet() {
+  if (state.gems.comet) return;
+  state.gems.comet = true;
+  persist();
 }
 
 // Hány csillagláda lett már kinyitva.

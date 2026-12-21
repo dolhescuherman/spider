@@ -17,11 +17,12 @@ export const LINE_V = 2;   // egy egész oszlopot töröl
 export const BOMB = 3;     // a körülötte lévő 3×3 mezőt törli
 export const PRISM = 4;    // egy szín összes kövét törli
 export const KEY = 5;      // kulcs: semmivel nem egyezik, a tábla aljára kell juttatni
+export const COMET = 6;    // üstökös: 2×2-es négyzetből lesz; oda repül, ahol a célhoz a legtöbbet segít
 
 export const POINTS = 20;       // egy eltüntetett kő alapértéke; láncreakcióban szorzódik
 export const KEY_POINTS = 300;  // egy lejuttatott kulcs
 
-const isSpecial = (g) => g.k >= LINE_H && g.k <= PRISM;
+const isSpecial = (g) => (g.k >= LINE_H && g.k <= PRISM) || g.k === COMET;
 const isLine = (g) => g.k === LINE_H || g.k === LINE_V;
 const fixed = (st, i) => st.block[i] > 0 || st.moss[i] > 0 || st.lock[i] > 0;
 
@@ -79,6 +80,7 @@ export function createGame(level, seed) {
     boom: false,     // lejárt egy időzített kő
     stuck: false,    // keverés után sincs lehetséges lépés
     plus: 0,         // ennyi lépést kapott a pályán segítségből
+    square: level.square !== false,   // a 2×2-es négyzet is egyezés
   };
   const timed = [];
   map.forEach((line, r) => {
@@ -156,7 +158,8 @@ function paint(st, keep) {
       c = pick(st, st.colors);
       const left = col >= 2 && colorAt(i - 1) === c && colorAt(i - 2) === c;
       const up = colorAt(i - cols) === c && colorAt(i - 2 * cols) === c;
-      if (!left && !up) break;
+      const box = st.square && col >= 1 && colorAt(i - 1) === c && colorAt(i - cols) === c && colorAt(i - cols - 1) === c;
+      if (!left && !up && !box) break;
     }
     if (keep) gems[i].c = c;
     else gems[i] = { id: st.nextId++, c, k: NORMAL };
@@ -165,7 +168,7 @@ function paint(st, keep) {
 
 // ---------- Egyezések ----------
 
-// Minden legalább három hosszú, azonos színű sor és oszlop.
+// Minden legalább három hosszú, azonos színű sor és oszlop, és minden egyszínű 2×2-es négyzet (dir: 's').
 function findRuns(st) {
   const { rows, cols, gems } = st;
   const runs = [];
@@ -192,6 +195,17 @@ function findRuns(st) {
   };
   scan(rows, cols, (r, c) => r * cols + c, 'h');
   scan(cols, rows, (c, r) => r * cols + c, 'v');
+  if (st.square) {
+    for (let r = 0; r < rows - 1; r++) {
+      for (let c = 0; c < cols - 1; c++) {
+        const i = r * cols + c;
+        const g = gems[i];
+        if (!g || g.c < 0) continue;
+        const same = (j) => gems[j] !== null && gems[j].c === g.c;
+        if (same(i + 1) && same(i + cols) && same(i + cols + 1)) runs.push({ cells: [i, i + 1, i + cols, i + cols + 1], c: g.c, dir: 's' });
+      }
+    }
+  }
   return runs;
 }
 
@@ -216,18 +230,24 @@ function groupRuns(runs) {
   return groups.filter((g) => !g.dead);
 }
 
-const longestRun = (group) => group.runs.reduce((a, b) => (b.cells.length > a.cells.length ? b : a));
+// A csoport leghosszabb sora vagy oszlopa; ha csak négyzetből áll, akkor a négyzet.
+function longestRun(group) {
+  const lines = group.runs.filter((r) => r.dir !== 's');
+  return lines.length ? lines.reduce((a, b) => (b.cells.length > a.cells.length ? b : a)) : group.runs[0];
+}
 
 // Az egyezés alakja dönti el, marad-e utána különleges kő:
-// 5 egy sorban → prizma, L vagy T alak → bomba, 4 egy sorban → villám.
+// 5 egy sorban → prizma, L vagy T alak → bomba, 4 egy sorban → villám, 2×2-es négyzet → üstökös.
 function planSpecial(st, group, swap) {
   const longest = longestRun(group);
+  const len = longest.dir === 's' ? 0 : longest.cells.length;
   const hasH = group.runs.some((r) => r.dir === 'h');
   const hasV = group.runs.some((r) => r.dir === 'v');
   let kind = NORMAL;
-  if (longest.cells.length >= 5) kind = PRISM;
+  if (len >= 5) kind = PRISM;
   else if (hasH && hasV) kind = BOMB;
-  else if (longest.cells.length === 4) kind = LINE_H;
+  else if (len === 4) kind = LINE_H;
+  else if (group.runs.some((r) => r.dir === 's')) kind = COMET;
   if (kind === NORMAL) return null;
 
   // A különleges kő oda kerül, ahová a játékos húzta a követ; láncreakciónál a sor közepére.
@@ -257,6 +277,51 @@ function commonColor(st, skip) {
   const count = [0, 0, 0, 0, 0, 0];
   st.gems.forEach((g, i) => { if (g && g.c >= 0 && !skip.has(i)) count[g.c]++; });
   return count.indexOf(Math.max(...count));
+}
+
+// Az üstökös célpontja. Sorrend: lejáróban lévő időzített kő; ami a pálya céljához kell; más akadály;
+// különleges kő; végül bármelyik kő. `taken`: a már törlésre jelölt mezők, `damage`: a ládák eddigi találatai.
+// Vissza: a mező, vagy -1, ha nincs hová repülnie.
+function cometTarget(st, taken, damage) {
+  const { cols, gems, mask } = st;
+  const open = (i) => mask[i] === 1 && !taken.has(i);
+  const solid = (i) => open(i) && (st.block[i] > 0 || st.moss[i] > 0) && (damage.get(i) || 0) < (st.block[i] || 1);
+  const stone = (i) => open(i) && gems[i] !== null && gems[i].k !== KEY;
+  const all = gems.map((_, i) => i);
+  const pools = [];
+
+  pools.push(all.filter((i) => stone(i) && gems[i].t > 0 && gems[i].t <= 3));
+
+  const want = new Set();
+  const parts = goalLeft(st).parts;
+  st.goals.forEach((goal, k) => {
+    const part = parts[k];
+    if (!part.left) return;
+    if (goal.type === 'crate') all.forEach((i) => { if (st.block[i] && solid(i)) want.add(i); });
+    else if (goal.type === 'moss') all.forEach((i) => { if (st.moss[i] && solid(i)) want.add(i); });
+    else if (goal.type === 'ice') all.forEach((i) => { if (st.ice[i] && (stone(i) || solid(i))) want.add(i); });
+    else if (goal.type === 'keys') {
+      // A kulcs alatti első mező: ha az eltűnik, a kulcs lejjebb jut.
+      all.forEach((i) => {
+        if (!gems[i] || gems[i].k !== KEY) return;
+        let j = i + cols;
+        while (j < gems.length && !mask[j]) j += cols;
+        if (j < gems.length && (stone(j) || solid(j))) want.add(j);
+      });
+    } else if (goal.want) {
+      goal.want.forEach(([c], m) => {
+        if (part.each[m] > 0) all.forEach((i) => { if (stone(i) && gems[i].c === c) want.add(i); });
+      });
+    }
+  });
+  pools.push([...want]);
+
+  pools.push(all.filter((i) => solid(i) || (stone(i) && (gems[i].t > 0 || st.lock[i] > 0))));
+  pools.push(all.filter((i) => stone(i) && isSpecial(gems[i])));
+  pools.push(all.filter(stone));
+
+  for (const pool of pools) if (pool.length) return pool[pick(st, pool.length)];
+  return -1;
 }
 
 function around(st, i) {
@@ -318,6 +383,10 @@ function resolve(st, cleared, done, { pops = [], effects = [], makes = [], combo
       const targets = [];
       gems.forEach((g, j) => { if (g && g.c === color && !cleared.has(j)) { targets.push(j); add(j); } });
       effects.push({ t: 'prism', i, targets });
+    } else if (kind === COMET) {
+      const to = cometTarget(st, cleared, damage);
+      if (to >= 0) add(to);
+      effects.push({ t: 'comet', i, to });
     }
     if (hits) pops.push({ i, n: hits, c: -1 });
   }
@@ -424,9 +493,37 @@ function clearCombo(st, a, b) {
       if (!g || g.c !== partner.c) return;
       targets.push(i);
       cleared.add(i);
-      if (isSpecial(partner) && g.k === NORMAL && !st.lock[i]) g.k = isLine(partner) ? (random(st) < 0.5 ? LINE_H : LINE_V) : BOMB;
+      if (isSpecial(partner) && g.k === NORMAL && !st.lock[i]) {
+        g.k = partner.k === COMET ? COMET : isLine(partner) ? (random(st) < 0.5 ? LINE_H : LINE_V) : BOMB;
+      }
     });
     effects.push({ t: 'prism', i: prismCell, targets });
+  } else if (moved.k === COMET && other.k === COMET) {
+    // Két üstökös: három célpont.
+    for (let k = 0; k < 3; k++) {
+      const to = cometTarget(st, cleared, damage);
+      if (to < 0) break;
+      take(to);
+      effects.push({ t: 'comet', i: b, to });
+    }
+  } else if (moved.k === COMET || other.k === COMET) {
+    // Üstökös és villám vagy bomba: az üstökös magával viszi, és a célpontnál sül el.
+    const partner = moved.k === COMET ? other : moved;
+    const to = cometTarget(st, cleared, damage);
+    effects.push({ t: 'comet', i: b, to });
+    if (to >= 0) {
+      const tr = Math.floor(to / cols);
+      const tc = to % cols;
+      take(to);
+      if (partner.k === LINE_H) { for (let x = 0; x < cols; x++) take(tr * cols + x); effects.push({ t: 'row', i: to, late: true }); }
+      else if (partner.k === LINE_V) { for (let y = 0; y < rows; y++) take(y * cols + tc); effects.push({ t: 'col', i: to, late: true }); }
+      else {
+        for (let y = Math.max(0, tr - 1); y <= Math.min(rows - 1, tr + 1); y++) {
+          for (let x = Math.max(0, tc - 1); x <= Math.min(cols - 1, tc + 1); x++) take(y * cols + x);
+        }
+        effects.push({ t: 'bomb', i: to, r: 1, late: true });
+      }
+    }
   } else if (isLine(moved) && isLine(other)) {
     row(r);
     col(c);
@@ -622,7 +719,15 @@ function runAt(st, i) {
   n = 1;
   for (let y = r - 1; same(y, c); y--) n++;
   for (let y = r + 1; same(y, c); y++) n++;
-  return n >= 3;
+  if (n >= 3) return true;
+  if (!st.square) return false;
+  // A mezőt tartalmazó négy 2×2-es négyzet valamelyike egyszínű-e.
+  for (let y = r - 1; y <= r; y++) {
+    for (let x = c - 1; x <= c; x++) {
+      if (same(y, x) && same(y, x + 1) && same(y + 1, x) && same(y + 1, x + 1)) return true;
+    }
+  }
+  return false;
 }
 
 function legal(st, a, b) {
@@ -896,10 +1001,11 @@ export function restoreGame(level, data) {
       if (!fresh.mask[i] || b || m) { if (g !== null) return null; gems.push(null); continue; }
       if (g === null) { if (l) return null; gems.push(null); continue; }
       if (!g || !Number.isInteger(g.id) || g.id < 1 || ids.has(g.id)) return null;
-      if (![NORMAL, LINE_H, LINE_V, BOMB, PRISM, KEY].includes(g.k)) return null;
+      if (![NORMAL, LINE_H, LINE_V, BOMB, PRISM, KEY, COMET].includes(g.k)) return null;
       if (g.k === PRISM || g.k === KEY ? g.c !== -1 : !(Number.isInteger(g.c) && g.c >= 0 && g.c < level.colors)) return null;
       if (g.k === KEY && !fresh.keys) return null;
       if (l && g.k !== NORMAL) return null;
+      if (g.k === COMET && data.square !== true) return null;
       ids.add(g.id);
       const gem = { id: g.id, c: g.c, k: g.k };
       if (g.t !== undefined) {
@@ -909,7 +1015,10 @@ export function restoreGame(level, data) {
       gems.push(gem);
     }
     const plus = data.plus === undefined ? 0 : data.plus;
-    if (!whole(plus, MAX_PLUS) || !whole(data.score, 1e9) || !whole(data.movesLeft, level.moves + plus) || !whole(data.used, 1e6)) return null;
+    // A négyzetes egyezés előtti mentés a régi szabályokkal folytatódik (négyzet nélkül, a régi lépéskerettel):
+    // így a frissítés miatt senki nem veszít el egy félbehagyott pályát.
+    const legacy = data.square !== true;
+    if (!whole(plus, MAX_PLUS) || !whole(data.score, 1e9) || !whole(data.movesLeft, legacy ? 99 : level.moves + plus) || !whole(data.used, 1e6)) return null;
     if (!whole(data.nextId, 1e9) || !whole(data.seed, 0xffffffff)) return null;
     if (!Array.isArray(data.collected) || data.collected.length !== 6 || !data.collected.every((x) => whole(x, 1e7))) return null;
     const total = fresh.keys ? fresh.keys.total : 0;
@@ -923,7 +1032,7 @@ export function restoreGame(level, data) {
     const st = {
       ...fresh, ...extra, gems, ice, block, moss, lock,
       score: data.score, movesLeft: data.movesLeft, used: data.used, seed: data.seed, collected: data.collected.slice(),
-      mossHit: false, boom: false, stuck: false, plus,
+      mossHit: false, boom: false, stuck: false, plus, square: legacy ? false : fresh.square,
     };
     st.nextId = Math.max(data.nextId, ...ids) + 1;
     if (findRuns(st).length || result(st) || !findMoves(st).length) return null;

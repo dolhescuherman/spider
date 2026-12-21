@@ -11,7 +11,7 @@
 import { LEVELS } from './levels.js';
 import { autoPlay } from './engine.js';
 
-export const GEN = 1;                       // ha a gyártás szabályai változnak, a régi, eltárolt pályák érvényüket vesztik
+export const GEN = 2;                       // ha a gyártás szabályai változnak, a régi, eltárolt pályák érvényüket vesztik
 export const FIRST = LEVELS.length + 1;     // az első gyártott pálya száma
 const SKILL = 0.85;                         // a bemérő gépi játékos ügyessége (a kézi pályák végét is ez mérte)
 const GAMES = 30;                           // ennyi próbajátszma méri a szükséges lépésszámot
@@ -214,7 +214,9 @@ const LIMIT = { ice: 64, crate: 18, chain: 12, moss: 8 };
 // A pálya terve a számából: tábla, akadályok, célok – lépéskeret és csillaghatárok nélkül.
 // Ugyanarra a számra és változatra mindig ugyanazt adja.
 export function makeDesign(n, variant) {
-  const rnd = rng32(Math.imul(n, 7919) + Math.imul(variant + 1, 104729) + GEN * 31);
+  // A terv a pálya számából következik, a gyártás változatától nem: így egy szabályváltás (például a 2×2-es
+  // egyezés bevezetése) után a pálya alakja ugyanaz marad, csak a lépéskeretet és a csillaghatárokat méri újra.
+  const rnd = rng32(Math.imul(n, 7919) + Math.imul(variant + 1, 104729) + 31);
   const kind = kindOf(n);
   const age = isDaily(n) ? 999 : n - FIRST;
   // Aki sokadszorra sem ad jó tervet, annak egyre egyszerűbb változat jön.

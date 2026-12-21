@@ -149,7 +149,15 @@ Hogyan készül:
 - **Igazodó nehézség:** ha a játékos sorra elsőre nyer, a következő pályák lépéskerete szűkül; ha sokszor elakad, enged. Nyíltan, a szabályoknál leírva; a már elkészült pályán nem változtat (nincs ajándék győzelem).
 - **Háttérgyártás:** a következő pálya külön szálon készül, amíg az előzőt játsszák; ha a telefon ezt nem tudja, a fő szálon, haladásjelzővel.
 - A legyártott pályák adatai a telefonon tárolódnak (a legutóbbi 240).
-- Hátralévő ötlet a megtartáshoz: új alapforma (2×2-es egyezés).
+- A megtartási sor (végtelen mód, sorozat és napi pálya, segítségek, új alapforma) ezzel elkészült.
+
+**Új alapforma: 2×2-es négyzet és az üstökös (0.13.0).**
+- Négy egyforma kő négyzetben is egyezés, és **üstököst** hagy maga után (saját név, saját rajz: fehér négyágú csillag csóvával a kövön).
+- Az üstökös, amikor elsül, egy mezőt talál el ott, ahol a legtöbbet segít. Sorrend: lejáróban lévő időzített kő; ami a pálya céljához kell (jég, láda, moha, a kulcs alatti mező, gyűjtendő szín); más akadály; különleges kő; bármely kő.
+- Cserék: üstökös + villám vagy bomba → az üstökös elviszi, és a célpontnál sül el; két üstökös → három célpont; prizma + üstökös → a szín minden köve üstökös lesz.
+- Mivel a négyzet könnyíti a játékot, **mind a 60 kézi pálya lépéskerete és csillaghatárai újra lettek mérve** úgy, hogy a gépi játékos nyerési aránya pályánként ugyanannyi maradjon, mint előtte. A végtelen mód és a napi pálya gyártása új változatszámot kapott (GEN 2): a pályák alakja ugyanaz, a lépéskeretük újramérődik.
+- Ellenőrzés: a 60 pályát független partikkal újra lejátszotta a gép; 53 pályán egyezett az arány, a 7 bizonytalant háromszoros mintával újramértük, ebből négyen (26., 42., 46., 55.) 1–4 lépést igazítottunk. Az első pályák bő lépéskerete megmaradt. A nehézség gépi mérés, valódi játékossal nincs kipróbálva.
+- A frissítés előtt félbehagyott játék a régi szabályokkal (négyzet nélkül, a régi lépéskerettel) fejezhető be; a vissza nem tölthető régi mentés nem számít vesztésnek.
 
 **Megszerezhető segítségek (0.12.0).**
 - Három segítség a tábla alatti gombokon, egyik sem fogyaszt lépést: **kalapács** (egy mezőt üt: követ eltüntet, ládáról egy réteget vesz le, mohát irt, láncot szakít; kulcsra nem megy), **keverés** (a szabad kövek új helyre kerülnek), **+3 lépés** (bármikor kérhető, és a játék magától felajánlja, ha elfogynak a lépések; pályánként legfeljebb háromszor).
@@ -214,7 +222,8 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 12 | Ékkövek bővítése: öt akadály, összetett célok, 60 pálya — **kész, fent van (0.9.0)** | mind a 60 pálya végigjátszható; a régi mentések és eredmények megmaradnak |
 | 13 | Ékkövek végtelen módja: gyártott, előre lejátszott pályák a 60. után — **kész, fent van (0.10.0)** | a 60. után mindig van következő pálya; a nehézség igazodik a játékoshoz |
 | 14 | Ékkövek: győzelmi sorozat, napi pálya, próbálkozások mérése — **kész, fent van (0.11.0)** | a sorozat és a napi pálya a pályaválasztó tetején látszik; a jutalomkövek megjelennek az új pályán |
-| 15 | Ékkövek: megszerezhető segítségek (kalapács, keverés, +3 lépés) — **a gépen kész (0.12.0)** | a három gomb a tábla alatt működik; csillagládából és a napi pályából lehet szerezni |
+| 15 | Ékkövek: megszerezhető segítségek (kalapács, keverés, +3 lépés) — **kész, fent van (0.12.0)** | a három gomb a tábla alatt működik; csillagládából és a napi pályából lehet szerezni |
+| 16 | Ékkövek: 2×2-es egyezés és üstökös, a pályák újramérésével — **a gépen kész (0.13.0)** | négyzetből üstökös lesz és célba talál; a pályák nyerési aránya nem változott |
 
 ## 9. Kipróbálás
 
