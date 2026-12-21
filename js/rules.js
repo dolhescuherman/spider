@@ -199,8 +199,8 @@ const SECTIONS = [
       ]],
       ['h', 'Különleges lépések', 'Special moves'],
       ['ul', [
-        ['Sánc: lépj a királlyal két mezőt a bástya felé, a bástya magától átugrik. Csak akkor lehet, ha egyikük sem lépett még, nincs köztük bábu, és a király nem áll és nem halad át sakkon.',
-          'Castling: move the king two squares towards the rook and the rook jumps over by itself. Allowed only if neither has moved, nothing stands between them, and the king is not in check and does not pass through check.'],
+        ['Sánc: jelöld ki a királyt, aztán koppints a bástyára – vagy lépj a királlyal két mezőt a bástya felé. A bástya magától átugrik. Csak akkor lehet, ha egyikük sem lépett még, nincs köztük bábu, és a király nem áll és nem halad át sakkon.',
+          'Castling: select the king, then tap the rook – or move the king two squares towards the rook. The rook jumps over by itself. Allowed only if neither has moved, nothing stands between them, and the king is not in check and does not pass through check.'],
         ['Menet közbeni ütés: a kettőt lépő gyalogot a mellette álló gyalog úgy ütheti, mintha csak egyet lépett volna – de csak rögtön a következő lépésben.',
           'En passant: a pawn that has just moved two squares can be captured by a pawn beside it as if it had moved one – but only on the very next move.'],
         ['Átváltozás: a túlsó sorra érő gyalog helyére vezért, bástyát, futót vagy huszárt választasz.',

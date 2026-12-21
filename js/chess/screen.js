@@ -246,6 +246,10 @@ export function chessScreen(ctx) {
     for (const m of targets) {
       const capture = game.b[mTo(m)] !== 0 || mFlag(m) === F_EP;
       squares.get(mTo(m)).classList.add(capture ? 'ring' : 'dot');
+      // Sáncnál a bástya is meg van jelölve: arra koppintva is lehet sáncolni.
+      const flag = mFlag(m);
+      if (flag === F_CASTLE_K) squares.get(mTo(m) + 1).classList.add('ring');
+      else if (flag === F_CASTLE_Q) squares.get(mTo(m) - 2).classList.add('ring');
     }
     if (game.inCheck()) squares.get(game.king[game.turn >> 3]).classList.add('check');
     if (hintMove) { squares.get(mFrom(hintMove)).classList.add('glow'); squares.get(mTo(hintMove)).classList.add('glow'); }
@@ -361,9 +365,28 @@ export function chessScreen(ctx) {
     if (opts.mode === 'ai' && game.turn !== human) askAi();
   }
 
+  // Sánc a bástya felől: ha a `from` mezőn álló király a `to` mezőn álló saját bástyával sáncolhat,
+  // visszaadja a sánc lépését (különben 0).
+  function castleWith(from, to) {
+    if (from < 0 || to < 0 || from === to) return 0;
+    const want = to > from ? F_CASTLE_K : F_CASTLE_Q;
+    for (const m of legal) {
+      if (mFrom(m) !== from || mFlag(m) !== want) continue;
+      const rookSq = want === F_CASTLE_K ? mTo(m) + 1 : mTo(m) - 2;
+      if (rookSq === to) return m;
+    }
+    return 0;
+  }
+
   async function tryMove(from, to, draggedEl) {
     const options = legal.filter((m) => mFrom(m) === from && mTo(m) === to);
-    if (!options.length) return false;
+    if (!options.length) {
+      // A királyt a saját bástyájára húzták: sánc.
+      const castle = castleWith(from, to);
+      if (!castle) return false;
+      commit(castle);
+      return true;
+    }
     let move = options[0];
     if (options.length > 1) {
       // Gyalogátváltozás: a játékos választ bábut.
@@ -516,9 +539,11 @@ export function chessScreen(ctx) {
     clearHint();
     const piece = game.b[sq];
     const own = piece !== 0 && (piece & 8) === game.turn;
-    ptr = { id: event.pointerId, x: event.clientX, y: event.clientY, sq, own, wasSelected: selected === sq, drag: false };
+    // Kijelölt király után a saját bástyára koppintás sánc (ha szabályos); húzásnál a bástya lép.
+    const castle = own ? castleWith(selected, sq) : 0;
+    ptr = { id: event.pointerId, x: event.clientX, y: event.clientY, sq, own, wasSelected: selected === sq, drag: false, castle };
     if (own) {
-      select(sq);
+      if (!castle) select(sq);
       try { boardEl.setPointerCapture(event.pointerId); } catch { /* nem minden böngésző engedi */ }
     }
   });
@@ -530,7 +555,11 @@ export function chessScreen(ctx) {
     if (!ptr.drag && Math.hypot(dx, dy) < DRAG_START) return;
     const el = pieces.get(ptr.sq);
     if (!el) return;
-    if (!ptr.drag) { ptr.drag = true; el.classList.add('drag'); }
+    if (!ptr.drag) {
+      if (ptr.castle) { ptr.castle = 0; select(ptr.sq); }
+      ptr.drag = true;
+      el.classList.add('drag');
+    }
     const size = boardEl.clientWidth / 8;
     el.style.transform = 'translate(' + (colOf(ptr.sq) * size + dx) + 'px,' + (rowOf(ptr.sq) * size + dy) + 'px)';
   });
@@ -550,6 +579,7 @@ export function chessScreen(ctx) {
       return;
     }
     if (cancelled) return;
+    if (p.castle) { if (sq === p.sq && canAct()) commit(p.castle); return; }
     if (p.own) { if (p.wasSelected) select(-1); return; }
     // Üres vagy ellenséges mezőre koppintás: ha van kijelölt bábu, oda próbál lépni.
     if (selected >= 0 && sq === p.sq) {
