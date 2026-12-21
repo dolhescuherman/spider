@@ -1,6 +1,6 @@
 # Pasziánsz PWA – terv
 
-Állapot: 2026-12-21, az 1–9. mérföldkő kész és a gépen kipróbálva: app váza, közös kártyamotor, mind az öt pasziánsz (Klondike, Spider, FreeCell, Piramis, TriPeaks), nehézségi fokozatok, nyelvválasztó (magyar / angol) a sakk (gép ellen három szinten, vagy ketten egy telefonon) és a Szabályok képernyő. Következik: a 10. mérföldkő, a feltöltés a GitHubra és a kipróbálás a két telefonon. A GitHubra a legvégén töltjük fel, telefonon akkor próbáljuk ki.
+Állapot: 2026-12-21, az 1–9. mérföldkő kész és a gépen kipróbálva: app váza, közös kártyamotor, mind az öt pasziánsz (Klondike, Spider, FreeCell, Piramis, TriPeaks), nehézségi fokozatok, nyelvválasztó (magyar / angol) a sakk (gép ellen három szinten, vagy ketten egy telefonon) és a Szabályok képernyő. Az app 2026-12-21-én felkerült a GitHubra, és él a https://dolhescuherman.github.io/spider/ címen (0.7.0). Következik: telepítés és kipróbálás a két telefonon. A GitHubra a legvégén töltjük fel, telefonon akkor próbáljuk ki.
 
 ## 1. Cél
 
@@ -161,7 +161,7 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 7 | Beállítások, statisztika, szabályok véglegesítése — **kész** | minden beállítás hat, minden képernyő kész |
 | 8 | Sakk: tábla, szabályok, két játékos egy telefonon — **kész** | egy teljes parti szabályosan végigjátszható, mattal és döntetlennel |
 | 9 | Sakk: gépi ellenfél három szinttel — **kész** | a gép mindhárom szinten szabályosan és pár másodpercen belül lép |
-| 10 | Feltöltés a GitHubra (csak itt, a végén), telepítés a két telefonra, lapméret és húzás kipróbálása | mindkét telefonon ikonról indul és net nélkül is megy |
+| 10 | Feltöltés a GitHubra (csak itt, a végén) — **kész**; telepítés a két telefonra, lapméret és húzás kipróbálása — hátravan | mindkét telefonon ikonról indul és net nélkül is megy |
 
 ## 9. Kipróbálás
 
