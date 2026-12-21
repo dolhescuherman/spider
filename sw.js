@@ -1,7 +1,7 @@
 // Offline működés. Az app minden fájlját a telefonra menti, és onnan szolgálja ki.
 // Új változat feltöltésekor a VERSION értékét növelni kell, ebből veszi észre a telefon a frissítést.
 
-const VERSION = '0.11.0';
+const VERSION = '0.12.0';
 const CACHE = 'pasziansz-' + VERSION;
 
 const FILES = [
@@ -38,6 +38,7 @@ const FILES = [
   'js/gems/levels.js',
   'js/gems/endless.js',
   'js/gems/supply.js',
+  'js/gems/boost.js',
   'js/gems/maker.js',
   'js/gems/art.js',
   'js/gems/screen.js',

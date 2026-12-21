@@ -45,6 +45,7 @@ function defaults() {
       levels: {}, save: null, gen: {}, adj: 0, fails: { n: 0, count: 0 },
       tries: {}, open: 0, streak: { now: 0, best: 0 },
       daily: { days: {}, now: 0, best: 0, last: 0, gen: null },
+      boost: { hammer: 1, shuffle: 1, moves: 1 }, chest: 0,
     },
   };
 }
@@ -172,6 +173,11 @@ function clean(data) {
       last: whole(dl.last),
       gen: isObj(dl.gen) && Number.isInteger(dl.gen.day) && isObj(dl.gen.data) ? { day: dl.gen.day, data: dl.gen.data } : null,
     },
+    // Segítségek készlete (aki még nem kapott, mindegyikből eggyel indul), és a már kinyitott csillagládák száma.
+    boost: isObj(gm.boost)
+      ? { hammer: Math.min(99, whole(gm.boost.hammer)), shuffle: Math.min(99, whole(gm.boost.shuffle)), moves: Math.min(99, whole(gm.boost.moves)) }
+      : { hammer: 1, shuffle: 1, moves: 1 },
+    chest: whole(gm.chest),
   };
   return d;
 }
@@ -433,6 +439,31 @@ export function recordDaily(day, stars, score) {
 
 export function putDailyGen(day, data) {
   state.gems.daily = { ...state.gems.daily, gen: { day, data } };
+  persist();
+}
+
+// Segítségek készlete: { hammer, shuffle, moves }.
+export function gemsBoost() { return state.gems.boost; }
+
+export function addGemsBoost(kind, count) {
+  if (!(kind in state.gems.boost) || !(count > 0)) return;
+  state.gems.boost = { ...state.gems.boost, [kind]: Math.min(99, state.gems.boost[kind] + count) };
+  persist();
+}
+
+// Elhasznál egyet; false, ha nincs belőle.
+export function takeGemsBoost(kind) {
+  if (!(state.gems.boost[kind] > 0)) return false;
+  state.gems.boost = { ...state.gems.boost, [kind]: state.gems.boost[kind] - 1 };
+  persist();
+  return true;
+}
+
+// Hány csillagláda lett már kinyitva.
+export function gemsChest() { return state.gems.chest; }
+
+export function putGemsChest(count) {
+  state.gems.chest = count;
   persist();
 }
 

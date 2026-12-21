@@ -243,6 +243,27 @@ export function gemIcon(c, kind) {
   return el;
 }
 
+// A segítségek ábrái: kalapács, keverés, +3 lépés.
+export function boostIcon(kind) {
+  const svg = (...kids) => s('svg', { class: 'g-bicon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, kids);
+  if (kind === 'hammer') {
+    return svg(
+      s('rect', { x: 10.4, y: 8, width: 3.2, height: 14.5, rx: 1.6, fill: '#c98b4a', transform: 'rotate(42 12 12)' }),
+      s('rect', { x: 4.5, y: 2.5, width: 15, height: 7.5, rx: 2.2, fill: '#e8eef8', stroke: '#8793ad', 'stroke-width': 1, transform: 'rotate(42 12 12)' }));
+  }
+  if (kind === 'shuffle') {
+    const line = { fill: 'none', stroke: '#8fd3ff', 'stroke-width': 2.3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+    return svg(
+      s('path', { ...line, d: 'M3 7.5h3.5c5 0 5 9 10 9H20' }),
+      s('path', { ...line, d: 'M3 16.5h3.5c5 0 5-9 10-9H20' }),
+      s('path', { ...line, d: 'M17.5 4.5l3 3-3 3' }),
+      s('path', { ...line, d: 'M17.5 13.5l3 3-3 3' }));
+  }
+  return svg(
+    s('circle', { cx: 12, cy: 12, r: 10.5, fill: '#ffd35a', stroke: '#b98a1a', 'stroke-width': 1 }),
+    s('text', { x: 12, y: 16.2, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 800, fill: '#3a2500' }, '+3'));
+}
+
 export function starSvg(cls) {
   return s('svg', { class: cls, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('use', { href: '#g-star' }));
 }

@@ -131,7 +131,11 @@ function noteWin(n) {
 // A napi pálya ebbe nem számít bele, annak saját, napokban mért sorozata van.
 
 export function beginAttempt(n) {
-  if (!isDaily(n)) store.setGemsOpen(n);
+  if (isDaily(n)) return;
+  // Ha egy másik pályán maradt félbe próbálkozás, az ezzel lezárul (vesztésként): két pályát nem lehet egyszerre nyitva tartani.
+  const open = store.gemsOpen();
+  if (open && open !== n) endAttempt(open, false);
+  store.setGemsOpen(n);
 }
 
 // A próbálkozás vége. Nyerésnél a csillagok beírása ELŐTT kell hívni.

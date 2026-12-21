@@ -149,7 +149,13 @@ Hogyan készül:
 - **Igazodó nehézség:** ha a játékos sorra elsőre nyer, a következő pályák lépéskerete szűkül; ha sokszor elakad, enged. Nyíltan, a szabályoknál leírva; a már elkészült pályán nem változtat (nincs ajándék győzelem).
 - **Háttérgyártás:** a következő pálya külön szálon készül, amíg az előzőt játsszák; ha a telefon ezt nem tudja, a fő szálon, haladásjelzővel.
 - A legyártott pályák adatai a telefonon tárolódnak (a legutóbbi 240).
-- Hátralévő ötletek a megtartáshoz, fontossági sorrendben: megszerezhető segítségek; új alapforma (2×2-es egyezés).
+- Hátralévő ötlet a megtartáshoz: új alapforma (2×2-es egyezés).
+
+**Megszerezhető segítségek (0.12.0).**
+- Három segítség a tábla alatti gombokon, egyik sem fogyaszt lépést: **kalapács** (egy mezőt üt: követ eltüntet, ládáról egy réteget vesz le, mohát irt, láncot szakít; kulcsra nem megy), **keverés** (a szabad kövek új helyre kerülnek), **+3 lépés** (bármikor kérhető, és a játék magától felajánlja, ha elfogynak a lépések; pályánként legfeljebb háromszor).
+- **Szerzés csak játékkal:** 12 csillagonként csillagláda egy segítséggel (sorban kalapács, keverés, +3 lépés), és a napi pálya aznapi első megnyerése is ad egyet. Mindenki 1–1 darabbal indul. Pénzért nem kapható, várni nem kell rá.
+- A vesztés csak akkor számít, ha a játékos a felajánlott +3 lépést nem kéri. A próbálkozás egy segítség használatával is elkezdődik.
+- Ha egy pályán félbemarad egy próbálkozás, és a játékos másik pályán lép, a félbehagyott vesztésként zárul le.
 
 **Győzelmi sorozat, napi pálya, próbálkozások (0.11.0).**
 - **Próbálkozások mérése:** a telefon pályánként számolja a próbálkozásokat és a nyeréseket (a pálya kezdőablakában látszik). Egy próbálkozás az első lépéssel kezdődik; ha a játékos utána kilép és újrakezdi, az vesztés.
@@ -207,7 +213,8 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 11 | Ékkövek: hármas-egyezős játék 30 pályával — **kész, fent van (0.8.0)** | a 30 pálya végigjátszható, menthető, magyarul és angolul is megjelenik |
 | 12 | Ékkövek bővítése: öt akadály, összetett célok, 60 pálya — **kész, fent van (0.9.0)** | mind a 60 pálya végigjátszható; a régi mentések és eredmények megmaradnak |
 | 13 | Ékkövek végtelen módja: gyártott, előre lejátszott pályák a 60. után — **kész, fent van (0.10.0)** | a 60. után mindig van következő pálya; a nehézség igazodik a játékoshoz |
-| 14 | Ékkövek: győzelmi sorozat, napi pálya, próbálkozások mérése — **a gépen kész (0.11.0)** | a sorozat és a napi pálya a pályaválasztó tetején látszik; a jutalomkövek megjelennek az új pályán |
+| 14 | Ékkövek: győzelmi sorozat, napi pálya, próbálkozások mérése — **kész, fent van (0.11.0)** | a sorozat és a napi pálya a pályaválasztó tetején látszik; a jutalomkövek megjelennek az új pályán |
+| 15 | Ékkövek: megszerezhető segítségek (kalapács, keverés, +3 lépés) — **a gépen kész (0.12.0)** | a három gomb a tábla alatt működik; csillagládából és a napi pályából lehet szerezni |
 
 ## 9. Kipróbálás
 

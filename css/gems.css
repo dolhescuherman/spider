@@ -645,3 +645,87 @@ button.g-card:active:not(:disabled) { transform: scale(0.97); }
 }
 .g-gift.lost { border-color: rgba(255, 92, 119, 0.55); background: rgba(255, 92, 119, 0.14); }
 .g-tries { margin: 0 0 8px !important; color: var(--ink-dim) !important; font-size: 0.85rem; }
+
+/* ---------- Segítségek: kalapács, keverés, +3 lépés ---------- */
+
+.g-bicon { flex: none; width: 22px; height: 22px; }
+.g-boosts {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: 0 10px 8px;
+  box-sizing: border-box;
+}
+.g-boost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.g-boost:active { transform: scale(0.96); }
+.g-boost span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g-boost b {
+  flex: none;
+  min-width: 14px;
+  padding: 2px 5px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.4);
+  color: var(--gold);
+  font-size: 0.85rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.g-boost.none { opacity: 0.45; }
+.g-boost.on { border-color: var(--gold); background: rgba(255, 211, 90, 0.26); }
+.g-frame.aim { outline: 2px dashed rgba(255, 211, 90, 0.9); outline-offset: 3px; cursor: crosshair; }
+.g-banner.small {
+  width: max-content;
+  max-width: 88%;
+  padding: 9px 18px;
+  border-radius: 18px;
+  font-size: 0.95rem;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  animation-duration: 2200ms;
+}
+.g-more { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.g-gift.prize { border-color: rgba(255, 211, 90, 0.6); background: rgba(255, 211, 90, 0.14); }
+
+/* A pályaválasztó sávjában: a készlet és a következő csillagláda. */
+.g-stock {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.24);
+}
+.g-have { display: inline-flex; align-items: center; gap: 4px; }
+.g-have b { color: var(--gold); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.g-stock small { margin-left: auto; color: var(--ink-dim); font-size: 0.78rem; text-align: right; }
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .screen.gems.play .g-boosts { grid-column: 1; grid-row: 3; align-self: end; gap: 6px; padding: 0 6px 6px 10px; }
+  .screen.gems.play .g-boost { min-height: 40px; }
+  .screen.gems.play .g-boost span { display: none; }
+  .g-strip { grid-template-columns: 1fr 1fr auto; }
+  .g-stock { grid-column: auto; flex-wrap: wrap; align-content: center; max-width: 150px; gap: 4px 8px; }
+  .g-stock small { margin-left: 0; text-align: left; }
+}

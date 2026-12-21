@@ -78,6 +78,7 @@ export function createGame(level, seed) {
     mossHit: false,  // ebben a lépésben irtottak-e mohát
     boom: false,     // lejárt egy időzített kő
     stuck: false,    // keverés után sincs lehetséges lépés
+    plus: 0,         // ennyi lépést kapott a pályán segítségből
   };
   const timed = [];
   map.forEach((line, r) => {
@@ -723,12 +724,15 @@ function schedule(st) {
 }
 
 // Ha nem maradt lehetséges lépés, a szabadon álló kövek összekeverednek.
-function reshuffle(st, steps) {
-  if (findMoves(st).length) return;
+// `asked`: a játékos kérte (segítség) – ilyenkor akkor is kever, ha volna lépés.
+function reshuffle(st, steps, asked) {
+  if (!asked && findMoves(st).length) return false;
   const cells = [];
   st.gems.forEach((g, i) => { if (g && g.k !== KEY && !st.lock[i]) cells.push(i); });
+  if (asked && cells.length < 2) return false;
+  const before = st.gems.slice();
   let ok = false;
-  for (let tries = 0; tries < 60 && !ok; tries++) {
+  for (let tries = 0; tries < (asked ? 400 : 60) && !ok; tries++) {
     const list = cells.map((i) => st.gems[i]);
     for (let i = list.length - 1; i > 0; i--) {
       const j = pick(st, i + 1);
@@ -736,6 +740,11 @@ function reshuffle(st, steps) {
     }
     cells.forEach((i, k) => { st.gems[i] = list[k]; });
     ok = !findRuns(st).length && findMoves(st).length > 0;
+  }
+  if (asked && !ok) {
+    // Kért keverésnél nincs átszínezés: ha nem sikerült, minden marad a helyén.
+    before.forEach((g, i) => { st.gems[i] = g; });
+    return false;
   }
   // Ha keveréssel nem megy (túl kevés a megfelelő szín), a sima kövek új színt kapnak.
   for (let tries = 0; tries < 200 && !ok; tries++) {
@@ -745,7 +754,52 @@ function reshuffle(st, steps) {
   if (!ok && !findMoves(st).length) st.stuck = true;
   const list = [];
   st.gems.forEach((g, i) => { if (g) list.push({ id: g.id, to: i, c: g.c, k: g.k }); });
-  steps.push({ type: 'shuffle', gems: list });
+  steps.push({ type: 'shuffle', gems: list, asked: Boolean(asked) });
+  return true;
+}
+
+// ---------- Segítségek ----------
+// Egyik sem fogyaszt lépést: közben nem telik az időzített kövek ideje, és a moha sem terjed.
+
+export const MAX_PLUS = 9;   // egy pályán legfeljebb ennyi lépés kérhető segítségből
+
+const live = (st) => !st.boom && !st.stuck && st.movesLeft > 0 && goalLeft(st).total > 0;
+
+// Kalapács: egy találat a kiválasztott mezőre. A követ eltünteti (a különleges elsül, a láncolt kőről a lánc
+// szakad le), a ládáról egy réteget vesz le, a mohát kiirtja. Kulcsra és üres mezőre nem használható.
+export function useHammer(st, i) {
+  if (!live(st) || !Number.isInteger(i) || !st.mask[i]) return null;
+  const solid = st.block[i] || st.moss[i];
+  const g = st.gems[i];
+  if (!solid && (!g || g.k === KEY)) return null;
+  const cleared = new Set();
+  const damage = new Map();
+  if (solid) damage.set(i, 1);
+  else cleared.add(i);
+  const steps = [resolve(st, cleared, new Set(), { damage })];
+  drop(st, steps);
+  cascade(st, steps, 1, null);
+  if (!result(st)) reshuffle(st, steps);
+  return steps;
+}
+
+// Keverés: a szabadon álló kövek új helyre kerülnek (a láncolt kövek és a kulcsok maradnak).
+export function useShuffle(st) {
+  if (!live(st)) return null;
+  const steps = [];
+  return reshuffle(st, steps, true) ? steps : null;
+}
+
+// Plusz lépések. Akkor is kérhető, ha épp elfogytak a lépések – lejárt időzített kő után már nem.
+// Vissza: a lejátszandó lépések (többnyire üres lista), vagy null, ha nem adható.
+export function addMoves(st, count) {
+  if (st.boom || st.stuck || goalLeft(st).total === 0 || st.plus + count > MAX_PLUS) return null;
+  st.movesLeft += count;
+  st.plus += count;
+  // Az utolsó lépés után a motor már nem nézte meg, maradt-e lehetséges lépés: itt pótolja.
+  const steps = [];
+  reshuffle(st, steps);
+  return steps;
 }
 
 // ---------- Cél és eredmény ----------
@@ -854,7 +908,8 @@ export function restoreGame(level, data) {
       }
       gems.push(gem);
     }
-    if (!whole(data.score, 1e9) || !whole(data.movesLeft, level.moves) || !whole(data.used, 1e6)) return null;
+    const plus = data.plus === undefined ? 0 : data.plus;
+    if (!whole(plus, MAX_PLUS) || !whole(data.score, 1e9) || !whole(data.movesLeft, level.moves + plus) || !whole(data.used, 1e6)) return null;
     if (!whole(data.nextId, 1e9) || !whole(data.seed, 0xffffffff)) return null;
     if (!Array.isArray(data.collected) || data.collected.length !== 6 || !data.collected.every((x) => whole(x, 1e7))) return null;
     const total = fresh.keys ? fresh.keys.total : 0;
@@ -868,7 +923,7 @@ export function restoreGame(level, data) {
     const st = {
       ...fresh, ...extra, gems, ice, block, moss, lock,
       score: data.score, movesLeft: data.movesLeft, used: data.used, seed: data.seed, collected: data.collected.slice(),
-      mossHit: false, boom: false, stuck: false,
+      mossHit: false, boom: false, stuck: false, plus,
     };
     st.nextId = Math.max(data.nextId, ...ids) + 1;
     if (findRuns(st).length || result(st) || !findMoves(st).length) return null;

@@ -7,11 +7,12 @@ import { feedback } from '../sound.js';
 import { LEVELS } from './levels.js';
 import { FIRST, DAILY_BASE, isHard, isDaily, dayNumber } from './endless.js';
 import { levelFor, ensure, unwatch, prepare, beginAttempt, endAttempt, abandonAttempt, bonusTier } from './supply.js';
+import { KINDS, NAMES, chestLeft, openChests, dailyGift, listText } from './boost.js';
 import {
   createGame, restoreGame, applyMove, finale, result, starsFor, bestMove, levelMap, goalsOf, addBonus,
-  iceLeft, cratesLeft, mossLeft, keysLeft,
+  iceLeft, cratesLeft, mossLeft, keysLeft, useHammer, useShuffle, addMoves, MAX_PLUS,
 } from './engine.js';
-import { gemSprite, gemEl, dressGem, gemIcon, starSvg, obEl, setOb, obIcon, setTimer, GEM_COLORS } from './art.js';
+import { gemSprite, gemEl, dressGem, gemIcon, starSvg, obEl, setOb, obIcon, setTimer, boostIcon, GEM_COLORS } from './art.js';
 
 const sleep = (ms) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
 const overlay = () => document.getElementById('overlay');
@@ -139,6 +140,14 @@ function mapScreen(ctx) {
       h('span', { class: 'g-cardtext' }, h('b', null, 'Sorozat'), h('small', null, STREAK_TEXT[Math.min(3, streak.now)])),
       h('span', { class: 'g-pill' }, h('b', null, String(streak.now)), h('small', null, t('csúcs {0}', streak.best)))));
 
+  // Segítségek: a készlet, és hány csillag kell a következő ládához. Az esedékes ládák itt nyílnak ki.
+  const got = openChests();
+  const stock = store.gemsBoost();
+  strip.append(h('div', { class: 'g-stock' },
+    KINDS.map((kind) => h('span', { class: 'g-have', title: NAMES[kind] }, boostIcon(kind), h('b', null, String(stock[kind])))),
+    h('small', null, t('Csillagláda {0} csillag múlva', chestLeft()))));
+  const gotNote = got ? h('p', { class: 'g-gift' }, t('Csillagláda') + ': ' + listText(got)) : null;
+
   // A soron következő pálya legyen szem előtt, ne kelljen odagörgetni.
   const current =byNumber.get(unlocked) || nodes[nodes.length - 1];
   requestAnimationFrame(() => { if (current.isConnected) current.scrollIntoView({ block: 'center' }); });
@@ -152,6 +161,7 @@ function mapScreen(ctx) {
       h('button', { class: 'icon-btn help', type: 'button', 'aria-label': 'Szabályok', onclick: () => ctx.go('rules/gems') }, '?')),
     strip,
     h('main', { class: 'scroll' }, h('div', { class: 'wrap' },
+      gotNote,
       h('p', { class: 'g-lead' }, 'Cserélj meg két szomszédos követ, hogy legalább három egyforma kerüljön egy sorba.'),
       h('div', { class: 'g-map' }, nodes, divider, more))));
 }
@@ -229,6 +239,17 @@ function playLevel(ctx, n, level) {
   frameEl.dataset.anim = settings.anim;
   const areaEl = h('div', { class: 'g-area' }, frameEl);
 
+  // Segítségek sora a tábla alatt: ábra, név, darabszám. A kalapács után a táblán kell célt választani.
+  let aiming = false;
+  const boostEls = {};
+  const boostBar = h('div', { class: 'g-boosts' }, KINDS.map((kind) => {
+    const num = h('b', null, '0');
+    const btn = h('button', { class: 'g-boost', type: 'button', 'aria-label': NAMES[kind], onclick: () => useBoost(kind) },
+      boostIcon(kind), h('span', null, NAMES[kind]), num);
+    boostEls[kind] = { btn, num };
+    return btn;
+  }));
+
   const screen = h('div', { class: 'screen gems play' },
     gemSprite(),
     h('header', { class: 'hud' },
@@ -242,6 +263,7 @@ function playLevel(ctx, n, level) {
         h('div', { class: 'g-bar' }, fillEl, markEls)),
       h('div', { class: 'g-score' }, scoreEl, h('span', null, 'pont'))),
     areaEl,
+    boostBar,
     h('footer', { class: 'toolbar' },
       h('button', { class: 'btn', type: 'button', onclick: () => toMap() }, 'Pályák'),
       h('button', { class: 'btn', type: 'button', onclick: () => again() }, 'Újra'),
@@ -263,6 +285,21 @@ function playLevel(ctx, n, level) {
     fillEl.style.width = Math.min(100, (view.score / barMax) * 100).toFixed(1) + '%';
     markEls.forEach((el, k) => el.classList.toggle('on', view.score >= level.stars[k]));
     goals.update(view);
+  }
+
+  function stockHud() {
+    const stock = store.gemsBoost();
+    for (const kind of KINDS) {
+      boostEls[kind].num.textContent = String(stock[kind]);
+      boostEls[kind].btn.classList.toggle('none', !stock[kind]);
+    }
+    boostEls.hammer.btn.classList.toggle('on', aiming);
+    frameEl.classList.toggle('aim', aiming);
+  }
+
+  function aim(on) {
+    aiming = on;
+    stockHud();
   }
 
   function syncView() {
@@ -401,7 +438,7 @@ function playLevel(ctx, n, level) {
     for (const old of areaEl.querySelectorAll('.g-banner')) old.remove();
     const el = h('div', { class: 'g-banner' + (cls ? ' ' + cls : '') }, text);
     areaEl.append(el);
-    setTimeout(() => el.remove(), 1400);
+    setTimeout(() => el.remove(), cls === 'small' ? 2300 : 1400);   // a magyarázó szöveget tovább kell olvasni
   }
 
   // ---------- A motor lépéseinek lejátszása ----------
@@ -490,7 +527,7 @@ function playLevel(ctx, n, level) {
   }
 
   async function showShuffle(step) {
-    banner(t('Nincs több lépés – keverés'));
+    banner(step.asked ? t('Keverés') : t('Nincs több lépés – keverés'));
     await pause(500);
     for (const g of step.gems) {
       const el = els.get(g.id);
@@ -621,14 +658,85 @@ function playLevel(ctx, n, level) {
     }
     over = true;
     store.clearGemsSave();
-    if (outcome === 'lost') return { outcome, info: endAttempt(n, false) };
+    if (outcome === 'lost') {
+      // Ha csak a lépések fogytak el, és van +3 lépés a készletben, előbb azt ajánlja fel:
+      // a vesztés akkor számít, ha a játékos nem kéri (vagy közben kilép).
+      if (!st.boom && !st.stuck && st.plus + 3 <= MAX_PLUS && store.gemsBoost().moves > 0) return { outcome: 'offer' };
+      return { outcome, info: endAttempt(n, false) };
+    }
     const steps = finale(st);
     const stars = starsFor(level, st.score);
     const old = daily ? store.gemsDaily().days[day] || null : store.gemsLevel(n);
     const info = endAttempt(n, true);   // még a csillagok beírása előtt: ebből tudja, hogy új pálya volt-e
     if (daily) store.recordDaily(day, stars, st.score);
     else store.recordGems(n, stars, st.score);
-    return { outcome, steps, stars, score: st.score, info, record: Boolean(old) && st.score > old.best, best: Math.max(st.score, old ? old.best : 0) };
+    // Segítségek: a napi pálya aznapi első megnyeréséért egy jár, a csillagokért csillagláda.
+    let prize = '';
+    if (daily) { if (!old) prize = t('Napi jutalom: {0}', t(NAMES[dailyGift(day)])); }
+    else { const got = openChests(); if (got) prize = t('Csillagláda') + ': ' + listText(got); }
+    return { outcome, steps, stars, score: st.score, info, prize, record: Boolean(old) && st.score > old.best, best: Math.max(st.score, old ? old.best : 0) };
+  }
+
+  // ---------- Segítségek ----------
+
+  // Egy segítség hatásának lejátszása. Nem fogyaszt lépést, de a próbálkozás ezzel is elkezdődik.
+  async function playBoost(kind, steps) {
+    const my = token;
+    busy = true;
+    select(-1);
+    clearHint();
+    store.takeGemsBoost(kind);
+    beginAttempt(n);
+    aim(false);
+    const movesLeft = st.movesLeft;
+    const ending = settle();
+    view.moves = movesLeft;
+    hud();
+    await run(steps, my);
+    if (!alive(my)) return;
+    if (ending) await finish(ending, my);
+    else { syncView(); hud(); }
+    if (alive(my)) busy = false;
+  }
+
+  function useBoost(kind) {
+    if (busy || over) return;
+    if (!store.gemsBoost()[kind]) {
+      aim(false);
+      banner(t('Ebből most nincs. Csillagokért és a napi pályáért kapsz.'), 'small');
+      feedback('no', settings);
+      return;
+    }
+    if (kind === 'hammer') {
+      // Célzás be / ki: a következő koppintás a táblán üt.
+      select(-1);
+      clearHint();
+      aim(!aiming);
+      if (aiming) banner(t('Koppints egy kőre vagy akadályra'), 'small');
+      return;
+    }
+    aim(false);
+    const steps = kind === 'moves' ? addMoves(st, 3) : useShuffle(st);
+    if (!steps) {
+      banner(t(kind === 'moves' ? 'Ezen a pályán több lépés már nem kérhető' : 'Most nem lehet keverni'), 'small');
+      feedback('no', settings);
+      return;
+    }
+    if (kind === 'moves') { banner(t('+3 lépés')); feedback('star', settings, 2); }
+    playBoost(kind, steps);
+  }
+
+  function hammerAt(i) {
+    const steps = i >= 0 ? useHammer(st, i) : null;
+    if (!steps) {
+      if (i < 0) { aim(false); return; }
+      banner(t('Erre nem használható'), 'small');
+      feedback('no', settings);
+      return;
+    }
+    fx('fx-ring', colOf(i) * cell, rowOf(i) * cell, cell, cell);
+    feedback('blast', settings, 1);
+    playBoost('hammer', steps);
   }
 
   async function trySwap(a, b) {
@@ -683,6 +791,24 @@ function playLevel(ctx, n, level) {
   }
 
   async function finish(ending, my) {
+    if (ending.outcome === 'offer') {
+      await pause(350);
+      if (!alive(my)) return;
+      feedback('no', settings);
+      const answer = await loseDialog(null, true);
+      if (!alive(my)) return;
+      const steps = answer === 'more' && store.gemsBoost().moves > 0 ? addMoves(st, 3) : null;
+      if (steps) {
+        over = false;
+        banner(t('+3 lépés'));
+        feedback('star', settings, 2);
+        await playBoost('moves', steps);
+        return;
+      }
+      endAttempt(n, false);
+      act(answer === 'more' ? 'again' : answer);
+      return;
+    }
     if (ending.outcome === 'lost') {
       await pause(350);
       if (!alive(my)) return;
@@ -728,6 +854,11 @@ function playLevel(ctx, n, level) {
 
   boardEl.addEventListener('pointerdown', (event) => {
     if (ptr || busy || over || event.button > 0) return;
+    if (aiming) {
+      event.preventDefault();
+      hammerAt(cellAt(event.clientX, event.clientY));
+      return;
+    }
     const i = cellAt(event.clientX, event.clientY);
     if (i < 0 || !st.gems[i]) { select(-1); return; }
     event.preventDefault();
@@ -799,7 +930,7 @@ function playLevel(ctx, n, level) {
         h('button', { class: 'btn primary', type: 'button', onclick: () => close(null) }, 'Kezdés'))]);
   }
 
-  function winDialog({ stars, score, record, best, info }) {
+  function winDialog({ stars, score, record, best, info, prize }) {
     const opened = n === LEVELS.length;   // az utolsó kézzel tervezett pálya: innen a végtelen mód jön
     let note = '';
     if (daily) note = t('Napi sorozat: {0} nap', store.gemsDaily().now);
@@ -820,6 +951,7 @@ function playLevel(ctx, n, level) {
         h('div', null, h('b', null, fmt(best)), h('span', null, 'Legjobb'))),
       record ? h('div', { class: 'records' }, 'Új rekord!') : null,
       note ? h('p', { class: 'g-gift' }, note) : null,
+      prize ? h('p', { class: 'g-gift prize' }, prize) : null,
       opened ? h('p', { class: 'g-tip' }, 'Megnyílt a végtelen mód: innen a gép állítja össze a pályákat, és sosem fogynak el.') : null,
       h('div', { class: 'stack' },
         daily ? null : h('button', { class: 'btn primary wide', type: 'button', onclick: () => close('next') }, 'Következő pálya'),
@@ -827,17 +959,22 @@ function playLevel(ctx, n, level) {
         h('button', { class: 'btn wide', type: 'button', onclick: () => close('map') }, 'Pályák'))]);
   }
 
-  function loseDialog(info) {
+  // `offer`: a lépések fogytak el, és van +3 lépés a készletben – a vesztés még nincs elkönyvelve.
+  function loseDialog(info, offer) {
     const chips = goalChips(level);
     chips.update(view);
+    const risk = offer && !daily && !store.gemsLevel(n) ? store.gemsStreak().now : 0;
     const title = st.boom ? 'Lejárt egy időzített kő' : st.stuck ? 'Nincs több lehetséges lépés' : 'Elfogytak a lépések';
     return dialog(t(title), (close) => [
       h('h2', null, title),
       info && info.broke ? h('p', { class: 'g-gift lost' }, t('A győzelmi sorozatod megszakadt ({0}).', info.broke)) : null,
+      risk ? h('p', { class: 'g-gift lost' }, t('Ha most feladod, a győzelmi sorozatod megszakad ({0}).', risk)) : null,
       h('p', null, 'Ennyi hiányzott a célhoz:'),
       h('div', { class: 'g-goals big' }, chips.chips),
       h('div', { class: 'stack' },
-        h('button', { class: 'btn primary wide', type: 'button', onclick: () => close('again') }, 'Újra'),
+        offer ? h('button', { class: 'btn primary wide g-more', type: 'button', onclick: () => close('more') },
+          boostIcon('moves'), t('+3 lépés (van {0})', store.gemsBoost().moves)) : null,
+        h('button', { class: 'btn wide' + (offer ? '' : ' primary'), type: 'button', onclick: () => close('again') }, 'Újra'),
         h('button', { class: 'btn wide', type: 'button', onclick: () => close('map') }, 'Pályák'))]);
   }
 
@@ -850,6 +987,7 @@ function playLevel(ctx, n, level) {
     selected = -1;
     ptr = null;
     clearHint();
+    aim(false);
     abandonAttempt(n);   // ha itt félbemaradt egy próbálkozás (kilépés, újrakezdés), az vesztésnek számít
     const save = store.getGemsSave();
     if (save && save.n === n) store.clearGemsSave();
@@ -908,6 +1046,7 @@ function playLevel(ctx, n, level) {
     syncView();
     build();
     hud();
+    stockHud();
   } else {
     start();
     intro();
