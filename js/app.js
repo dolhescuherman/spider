@@ -7,6 +7,7 @@ import { setLang, t } from './i18n.js';
 import { menuScreen, settingsScreen, statsScreen } from './screens.js';
 import { playScreen } from './play.js';
 import { chessScreen } from './chess/screen.js';
+import { gemsScreen } from './gems/screen.js';
 import { rulesScreen } from './rules.js';
 
 const TABLE_COLORS = { green: '#0c3f27', blue: '#11305a', red: '#4c121d', dark: '#121519' };
@@ -80,6 +81,7 @@ function render() {
   else if (name === 'stats') screen = statsScreen(ctx);
   else if (name === 'game' && GAMES.includes(arg)) screen = playScreen(ctx, arg);
   else if (name === 'chess') screen = chessScreen(ctx);
+  else if (name === 'gems') screen = gemsScreen(ctx, arg);
   else if (name === 'rules') screen = rulesScreen(ctx, arg);
   else screen = menuScreen(ctx);
   current = screen;

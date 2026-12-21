@@ -40,6 +40,8 @@ function defaults() {
       save: null,
       stats: {},
     },
+    // Ékkövek: pályánként a legjobb eredmény (csillagok, pontszám) és a félbehagyott pálya.
+    gems: { levels: {}, save: null },
   };
 }
 
@@ -109,6 +111,22 @@ function clean(data) {
     },
     save: isObj(c.save) && Array.isArray(c.save.moves) ? c.save : null,
     stats: chessStats,
+  };
+
+  const gm = isObj(d.gems) ? d.gems : {};
+  const gemLevels = {};
+  for (const key of Object.keys(isObj(gm.levels) ? gm.levels : {})) {
+    const n = Number(key);
+    const x = gm.levels[key];
+    if (!Number.isInteger(n) || n < 1 || n > 999 || !isObj(x)) continue;
+    gemLevels[n] = {
+      stars: Math.min(3, Math.max(1, Math.round(Number(x.stars)) || 1)),
+      best: Math.max(0, Math.round(Number(x.best)) || 0),
+    };
+  }
+  d.gems = {
+    levels: gemLevels,
+    save: isObj(gm.save) && Number.isInteger(gm.save.n) && isObj(gm.save.st) ? gm.save : null,
   };
   return d;
 }
@@ -268,6 +286,39 @@ export function recordChess(level, outcome) {
   const s = { ...chessStats(level) };
   s[outcome] += 1;
   state.chess.stats = { ...state.chess.stats, [level]: s };
+  persist();
+}
+
+// ---------- Ékkövek ----------
+
+export function gemsLevel(n) { return state.gems.levels[n] || null; }
+
+// A legmagasabb játszható pálya: mindig az utolsó teljesített utáni.
+export function gemsUnlocked(count) {
+  let n = 1;
+  while (n < count && state.gems.levels[n]) n++;
+  return n;
+}
+
+export function recordGems(n, stars, score) {
+  const old = gemsLevel(n);
+  state.gems.levels = {
+    ...state.gems.levels,
+    [n]: { stars: Math.max(stars, old ? old.stars : 0), best: Math.max(score, old ? old.best : 0) },
+  };
+  persist();
+}
+
+export function getGemsSave() { return state.gems.save; }
+
+export function putGemsSave(data) {
+  state.gems.save = data;
+  persist();
+}
+
+export function clearGemsSave() {
+  if (!state.gems.save) return;
+  state.gems.save = null;
   persist();
 }
 

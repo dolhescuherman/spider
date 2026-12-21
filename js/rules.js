@@ -224,6 +224,50 @@ const SECTIONS = [
         'Two of you play on one phone, taking turns. You can ask the board to turn towards the player to move. These games do not count in the statistics.'],
     ],
   },
+  {
+    id: 'gems',
+    title: ['Ékkövek', 'Gems'],
+    blocks: [
+      ['h', 'Cél', 'Goal'],
+      ['p', 'Minden pályának saját célja és megszabott lépéskerete van. A célt és a hátralévő lépéseket a tábla fölött látod.',
+        'Every level has its own goal and a fixed number of moves. You can see the goal and the moves left above the board.'],
+      ['ul', [
+        ['Pontszám: érd el a megadott pontot.', 'Score: reach the given number of points.'],
+        ['Gyűjtés: tüntess el a megadott színű kövekből eleget.', 'Collect: clear enough gems of the given colours.'],
+        ['Jég: törd fel az összes jeges mezőt úgy, hogy követ tüntetsz el rajta. A vastag jéghez két találat kell.',
+          'Ice: break every icy square by clearing a gem on it. Thick ice needs two hits.'],
+      ]],
+      ['h', 'Lépés', 'Moving'],
+      ['ul', [
+        ['Húzz egy követ a szomszédja felé – vagy koppints rá, aztán a szomszédjára.',
+          'Drag a gem towards its neighbour – or tap it, then tap the neighbour.'],
+        ['Csak az a csere érvényes, amelyből legalább három egyforma kő kerül egy sorba vagy oszlopba.',
+          'A swap only counts if it lines up at least three gems of a kind in a row or a column.'],
+        ['Ha nincs több lehetséges lépés, a kövek maguktól összekeverednek. A Tipp megmutat egy jó lépést.',
+          'When no move is left, the gems shuffle by themselves. Hint shows a good move.'],
+      ]],
+      ['h', 'Különleges kövek', 'Special gems'],
+      ['ul', [
+        ['Négy egy sorban: villám. Egy egész sort vagy oszlopot töröl – arra, amerre a követ húztad.',
+          'Four in a row: lightning. It clears a whole row or column – in the direction you dragged the gem.'],
+        ['L vagy T alak: bomba. A körülötte lévő köveket is elviszi.',
+          'L or T shape: bomb. It takes the gems around it too.'],
+        ['Öt egy sorban: prizma. Cseréld meg egy kővel, és annak a színnek minden köve eltűnik.',
+          'Five in a row: prism. Swap it with a gem and every gem of that colour disappears.'],
+        ['Két különleges követ egymással is megcserélhetsz: két villám egy sort és egy oszlopot töröl, villám és bomba három sort és három oszlopot, két bomba egy nagy területet. Prizma és különleges kő: a szín minden köve olyanná válik, és elsül. Két prizma: az egész tábla.',
+          'You can swap two special gems with each other: two lightnings clear a row and a column, lightning and bomb three rows and three columns, two bombs a large area. Prism and a special gem: every gem of that colour turns into the same kind and goes off. Two prisms: the whole board.'],
+      ]],
+      ['h', 'Pontok és csillagok', 'Points and stars'],
+      ['ul', [
+        ['Minden eltüntetett kő 20 pont. Láncreakcióban – amikor a leeső kövek újabb egyezést adnak – a második kör kétszer, a harmadik háromszor annyit ér.',
+          'Every cleared gem is worth 20 points. In a chain reaction – when the falling gems make another match – the second round counts double, the third triple.'],
+        ['Ha a cél megvan és maradt lépésed, mindegyikből villám lesz, és elsül: a megspórolt lépés jutalompont.',
+          'If you reach the goal with moves to spare, each of them turns into lightning and goes off: saved moves are bonus points.'],
+        ['A pontszám alapján egy–három csillagot kapsz. A következő pálya akkor nyílik meg, ha az előzőt teljesítetted; a régieket bármikor újrajátszhatod jobb eredményért.',
+          'You earn one to three stars depending on your score. The next level opens once you complete the previous one; you can replay old ones any time for a better result.'],
+      ]],
+    ],
+  },
 ];
 
 const pick = (hu, en) => (getLang() === 'en' ? en : hu);
@@ -249,7 +293,7 @@ function titleOf(section) {
 
 // A képernyő. `open` annak a játéknak a neve, amelyikből a játékos idejött: az a rész nyitva jelenik meg.
 export function rulesScreen(ctx, open) {
-  const known = open === 'chess' || GAMES.includes(open);
+  const known = open === 'chess' || open === 'gems' || GAMES.includes(open);
   const parts = SECTIONS.map((section) => {
     const el = h('details', { class: 'rule' },
       h('summary', null, titleOf(section)),

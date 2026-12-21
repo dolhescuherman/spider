@@ -5,6 +5,8 @@ import { GAMES } from './store.js';
 import { h, confirmDialog, alertDialog, formatTime } from './dom.js';
 import { LANGUAGES, getLang, t } from './i18n.js';
 import { chessArt } from './chess/pieces.js';
+import { gemsArt } from './gems/art.js';
+import { gemsProgress } from './gems/screen.js';
 import { APP_VERSION, GAME_INFO, LEVELS, gameArt, starIcon } from './catalog.js';
 
 function topbar(ctx, title) {
@@ -50,6 +52,18 @@ function chessTile(ctx) {
         store.getChessSave() ? h('span', { class: 'chip' }, 'Folytatás') : null)));
 }
 
+// Az Ékkövek csempéje: a megszerzett csillagokat is mutatja.
+function gemsTile(ctx) {
+  const progress = gemsProgress();
+  return h('div', { class: 'tile-wrap' },
+    h('button', { class: 'tile', type: 'button', onclick: () => ctx.go('gems') },
+      gemsArt(),
+      h('span', null,
+        h('span', { class: 'name' }, 'Ékkövek'),
+        h('span', { class: 'tag' }, t('Hármas-egyezős · ★ {0} / {1}', progress.stars, progress.max)),
+        progress.saved ? h('span', { class: 'chip' }, 'Folytatás') : null)));
+}
+
 function installHint(ctx) {
   const { install } = ctx;
   if (install.isStandalone) return null;
@@ -75,7 +89,7 @@ export function menuScreen(ctx) {
       h('div', { class: 'hero' },
         h('h1', { class: 'brand' }, 'Pasziánsz'),
         h('p', { class: 'hello' }, name ? t('Szia, {0}! Melyik legyen?', name) : 'Melyik legyen?')),
-      h('div', { class: 'tiles' }, order.map((g) => tile(ctx, g)), chessTile(ctx)),
+      h('div', { class: 'tiles' }, order.map((g) => tile(ctx, g)), chessTile(ctx), gemsTile(ctx)),
       h('div', { class: 'menu-actions' },
         h('button', { class: 'btn', type: 'button', onclick: () => ctx.go('stats') }, 'Statisztika'),
         h('button', { class: 'btn', type: 'button', onclick: () => ctx.go('rules') }, 'Szabályok'),

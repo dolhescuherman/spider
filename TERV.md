@@ -116,6 +116,21 @@ Amire számítani lehet: a Nehéz szint egy jó klubjátékos szintjét célozza
 
 Ami nem lesz benne: játék másik telefon ellen (ahhoz szerver kellene), sakkóra és feladványok az első változatban nincsenek.
 
+### Ékkövek (hármas-egyezős játék, 0.8.0)
+
+A főmenü utolsó csempéje. Saját név, saját rajzolt kövek, saját pályák – a műfaj szabályai közösek, más játékból semmi nincs átvéve.
+
+Mit tud:
+- **30 pálya**, sorban nyílnak meg; a régiek bármikor újrajátszhatók. Pályánként 1–3 csillag a pontszám alapján.
+- **Háromféle cél:** pontszám, adott színű kövek gyűjtése, jég feltörése (vékony és vastag jég). Minden pályán megszabott lépéskeret.
+- **Különleges kövek:** négy egy sorban = villám (sor vagy oszlop), L vagy T alak = bomba, öt egy sorban = prizma (egy szín összes köve). Két különleges kő egymással is megcserélhető, nagyobb hatással.
+- Húzás vagy koppintás, tipp, keverés, ha nincs lépés; a megmaradt lépések a végén jutalompontot adnak.
+- A félbehagyott pálya elmentődik; a csillagok és a legjobb pontszámok a telefonon maradnak.
+
+Hogyan készül:
+- A szabálymotor (`js/gems/engine.js`) külön áll a képernyőtől, és a véletlene magból számolt: ugyanaz az állás ugyanúgy folytatódik mentés után is.
+- A pályák lépéskeretét és csillaghatárait **gépi játékos** lőtte be: pályánként több száz lejátszott játszmából, úgy, hogy egy figyelmes játékos az első pályákon szinte mindig, az utolsókon nagyjából minden második próbálkozásra jusson át. Ez kiindulás – valódi játék után érdemes finomítani.
+
 ## 6. Beállítások
 
 - játékos neve
@@ -162,6 +177,7 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 8 | Sakk: tábla, szabályok, két játékos egy telefonon — **kész** | egy teljes parti szabályosan végigjátszható, mattal és döntetlennel |
 | 9 | Sakk: gépi ellenfél három szinttel — **kész** | a gép mindhárom szinten szabályosan és pár másodpercen belül lép |
 | 10 | Feltöltés a GitHubra (csak itt, a végén) — **kész**; telepítés a két telefonra, lapméret és húzás kipróbálása — hátravan | mindkét telefonon ikonról indul és net nélkül is megy |
+| 11 | Ékkövek: hármas-egyezős játék 30 pályával — **a gépen kész (0.8.0), feltöltés hátravan** | a 30 pálya végigjátszható, menthető, magyarul és angolul is megjelenik |
 
 ## 9. Kipróbálás
 

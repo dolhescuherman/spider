@@ -20,9 +20,13 @@ const SOUNDS = {
   deal: () => tone(300, 0, 0.06, 0.04),
   no: () => tone(150, 0, 0.12, 0.06),
   win: () => [523, 659, 784, 1047].forEach((f, k) => tone(f, k * 0.13, 0.25, 0.07)),
+  // Ékkövek: a pukkanás hangja a láncreakcióval egyre magasabb.
+  pop: (n) => tone(494 * 2 ** (Math.min(n, 9) / 6), 0, 0.1, 0.05),
+  blast: (n) => { tone(140, 0, 0.22, 0.08); tone(494 * 2 ** (Math.min(n, 9) / 6), 0.02, 0.16, 0.05); },
+  star: (n) => tone(784 * 2 ** (n / 4), 0, 0.3, 0.06),
 };
 
-export function feedback(kind, settings) {
+export function feedback(kind, settings, n = 0) {
   if (kind === 'no' && settings.vibrate && navigator.vibrate) navigator.vibrate(15);
   if (!settings.sound || !SOUNDS[kind]) return;
   try {
@@ -30,6 +34,6 @@ export function feedback(kind, settings) {
     if (!Ctx) return;
     if (!audio) audio = new Ctx();
     if (audio.state === 'suspended') audio.resume();
-    SOUNDS[kind]();
+    SOUNDS[kind](n);
   } catch { /* hang nélkül is játszható */ }
 }

@@ -191,6 +191,50 @@ const EN = {
   // Szabályok
   'Szabályok': 'Rules',
 
+  // Ékkövek
+  'Ékkövek': 'Gems',
+  'Hármas-egyezős · ★ {0} / {1}': 'Match-three · ★ {0} / {1}',
+  'Cserélj meg két szomszédos követ, hogy legalább három egyforma kerüljön egy sorba.':
+    'Swap two neighbouring gems so that at least three of a kind line up.',
+  '{0}. pálya': 'Level {0}',
+  'Pályák': 'Levels',
+  'Újra': 'Retry',
+  'Kezdés': 'Start',
+  'Érj el {0} pontot': 'Reach {0} points',
+  'Törd fel az összes jeget': 'Break all the ice',
+  'Gyűjtsd össze a köveket': 'Collect the gems',
+  'Ékkövek táblája': 'Gems board',
+  '{0} lépésed van': 'You have {0} moves',
+  'Pálya teljesítve!': 'Level complete!',
+  'Minden pálya kész!': 'All levels complete!',
+  'Legjobb': 'Best',
+  'Új rekord!': 'New record!',
+  'Következő pálya': 'Next level',
+  'Elfogytak a lépések': 'Out of moves',
+  'Ennyi hiányzott a célhoz:': 'This much was still missing:',
+  'Újrakezded a pályát?': 'Restart the level?',
+  'A mostani állás elvész.': 'The current position will be lost.',
+  'Nincs több lépés – keverés': 'No moves left – shuffling',
+  'Szép!': 'Nice!',
+  'Szuper!': 'Super!',
+  'Remek!': 'Great!',
+  'Fantasztikus!': 'Fantastic!',
+  'Húzz egy követ a szomszédja helyére úgy, hogy legalább három egyforma kerüljön egy sorba vagy oszlopba.':
+    'Drag a gem onto its neighbour so that at least three of a kind end up in a row or a column.',
+  'Négy egy sorban: villám lesz belőle, ami egy egész sort vagy oszlopot eltüntet.':
+    'Four in a row make a lightning gem that clears a whole row or column.',
+  'L vagy T alakú egyezésből bomba lesz: a körülötte lévő köveket is viszi.':
+    'An L or T shaped match makes a bomb: it takes the gems around it too.',
+  'Öt egy sorban: prizma. Cseréld meg bármelyik kővel, és annak a színnek az összes köve eltűnik.':
+    'Five in a row make a prism. Swap it with any gem and every gem of that colour disappears.',
+  'A jeges mezőkön tüntess el köveket, hogy a jég megtörjön.':
+    'Clear gems on the icy squares to break the ice.',
+  'Két különleges követ egymással is megcserélhetsz – együtt sokkal nagyobbat szólnak.':
+    'You can swap two special gems with each other – together they make a much bigger bang.',
+  'A vastag jéghez két találat kell.': 'Thick ice needs two hits.',
+  'Innentől hat szín van a táblán: ritkább a véletlen egyezés, jobban meg kell nézni a lépést.':
+    'From here on there are six colours on the board: lucky matches are rarer, so look more carefully before you move.',
+
   // Frissítés
   'Új verzió érhető el': 'A new version is available',
   'Frissítés': 'Update',

@@ -1,7 +1,7 @@
 // Offline működés. Az app minden fájlját a telefonra menti, és onnan szolgálja ki.
 // Új változat feltöltésekor a VERSION értékét növelni kell, ebből veszi észre a telefon a frissítést.
 
-const VERSION = '0.7.2';
+const VERSION = '0.8.0';
 const CACHE = 'pasziansz-' + VERSION;
 
 const FILES = [
@@ -11,6 +11,7 @@ const FILES = [
   'css/style.css',
   'css/game.css',
   'css/chess.css',
+  'css/gems.css',
   'js/app.js',
   'js/store.js',
   'js/dom.js',
@@ -33,6 +34,10 @@ const FILES = [
   'js/chess/worker.js',
   'js/chess/pieces.js',
   'js/chess/screen.js',
+  'js/gems/engine.js',
+  'js/gems/levels.js',
+  'js/gems/art.js',
+  'js/gems/screen.js',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
