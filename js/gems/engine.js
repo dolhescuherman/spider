@@ -103,6 +103,24 @@ export function createGame(level, seed) {
   return st;
 }
 
+// Sorozatjutalom: a kezdőállás néhány sima kövéből különleges lesz (1: villám, 2: és bomba, 3: és prizma).
+// Saját véletlent használ, így a pálya további köveinek sorsolása ugyanaz marad. Vissza: az érintett mezők.
+export function addBonus(st, tier, seed) {
+  const dice = { seed: (seed ^ 0x9e3779b9) >>> 0 };
+  const plain = [];
+  st.gems.forEach((g, i) => { if (g && g.k === NORMAL && !g.t && !st.lock[i]) plain.push(i); });
+  const kinds = [random(dice) < 0.5 ? LINE_H : LINE_V, BOMB, PRISM].slice(0, Math.max(0, Math.min(3, tier)));
+  const out = [];
+  for (const k of kinds) {
+    if (!plain.length) break;
+    const i = plain.splice(pick(dice, plain.length), 1)[0];
+    st.gems[i].k = k;
+    if (k === PRISM) st.gems[i].c = -1;
+    out.push(i);
+  }
+  return out;
+}
+
 // Az induló kulcsok az oszlopok tetejére kerülnek.
 function placeKeys(st) {
   st.keysOut = 0;

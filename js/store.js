@@ -41,7 +41,11 @@ function defaults() {
       stats: {},
     },
     // Ékkövek: pályánként a legjobb eredmény (csillagok, pontszám) és a félbehagyott pálya.
-    gems: { levels: {}, save: null, gen: {}, adj: 0, fails: { n: 0, count: 0 } },
+    gems: {
+      levels: {}, save: null, gen: {}, adj: 0, fails: { n: 0, count: 0 },
+      tries: {}, open: 0, streak: { now: 0, best: 0 },
+      daily: { days: {}, now: 0, best: 0, last: 0, gen: null },
+    },
   };
 }
 
@@ -63,6 +67,7 @@ function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray
 
 const MAX_LEVEL = 99999;   // az Ékkövek pályaszámának felső határa (a végtelen mód miatt bőven mérve)
 const GEN_KEEP = 240;      // ennyi legyártott pálya adata marad eltárolva
+const DAYS_KEEP = 120;     // ennyi nap napi eredménye marad meg
 
 // A betöltött adatot ráolvasztja az alapértékekre, így egy régebbi mentésből hiányzó mező sem okoz hibát.
 function merge(base, extra) {
@@ -134,12 +139,39 @@ function clean(data) {
     if (Number.isInteger(n) && n >= 1 && n <= MAX_LEVEL && isObj(gm.gen[key])) gen[n] = gm.gen[key];
   }
   const fails = isObj(gm.fails) ? gm.fails : {};
+  const whole = (x) => Math.min(9999999, Math.max(0, Math.round(Number(x)) || 0));
+  // Próbálkozások pályánként: [összes, ebből nyert].
+  const tries = {};
+  for (const key of Object.keys(isObj(gm.tries) ? gm.tries : {})) {
+    const n = Number(key);
+    const x = gm.tries[key];
+    if (Number.isInteger(n) && n >= 1 && n <= MAX_LEVEL && Array.isArray(x)) tries[n] = [whole(x[0]), Math.min(whole(x[0]), whole(x[1]))];
+  }
+  // Napi pálya: naponként az eredmény (a nap sorszáma szerint), a napi sorozat és a mai pálya adatai.
+  const dl = isObj(gm.daily) ? gm.daily : {};
+  const days = {};
+  for (const key of Object.keys(isObj(dl.days) ? dl.days : {}).slice(-DAYS_KEEP)) {
+    const day = Number(key);
+    const x = dl.days[key];
+    if (!Number.isInteger(day) || day < 1 || !isObj(x)) continue;
+    days[day] = { stars: Math.min(3, Math.max(1, Math.round(Number(x.stars)) || 1)), best: whole(x.best) };
+  }
   d.gems = {
     levels: gemLevels,
     save: isObj(gm.save) && Number.isInteger(gm.save.n) && isObj(gm.save.st) ? gm.save : null,
     gen,
     adj: Math.min(0.25, Math.max(-0.25, Number(gm.adj) || 0)),
     fails: { n: Number.isInteger(fails.n) ? fails.n : 0, count: Math.min(99, Math.max(0, Math.round(Number(fails.count)) || 0)) },
+    tries,
+    open: Number.isInteger(gm.open) && gm.open > 0 ? gm.open : 0,
+    streak: { now: whole(isObj(gm.streak) && gm.streak.now), best: whole(isObj(gm.streak) && gm.streak.best) },
+    daily: {
+      days,
+      now: whole(dl.now),
+      best: whole(dl.best),
+      last: whole(dl.last),
+      gen: isObj(dl.gen) && Number.isInteger(dl.gen.day) && isObj(dl.gen.data) ? { day: dl.gen.day, data: dl.gen.data } : null,
+    },
   };
   return d;
 }
@@ -355,6 +387,52 @@ export function putGemsGen(n, data) {
   const keys = Object.keys(gen).map(Number).sort((a, b) => a - b);
   for (const key of keys.slice(0, Math.max(0, keys.length - GEN_KEEP))) delete gen[key];
   state.gems.gen = gen;
+  persist();
+}
+
+// Próbálkozások egy pályán: [összes, ebből nyert].
+export function gemsTries(n) { return state.gems.tries[n] || [0, 0]; }
+
+export function addGemsTry(n, won) {
+  const [all, wins] = gemsTries(n);
+  state.gems.tries = { ...state.gems.tries, [n]: [all + 1, wins + (won ? 1 : 0)] };
+  persist();
+}
+
+// Az a pálya, amelyen éppen folyamatban van egy próbálkozás (0, ha nincs ilyen).
+export function gemsOpen() { return state.gems.open; }
+
+export function setGemsOpen(n) {
+  if (state.gems.open === n) return;
+  state.gems.open = n;
+  persist();
+}
+
+// Győzelmi sorozat: egymás után megnyert új pályák száma, és az eddigi legjobb.
+export function gemsStreak() { return state.gems.streak; }
+
+export function putGemsStreak(now) {
+  state.gems.streak = { now, best: Math.max(now, state.gems.streak.best) };
+  persist();
+}
+
+// Napi pálya: { days, now, best, last, gen }.
+export function gemsDaily() { return state.gems.daily; }
+
+// A napi pálya megnyerése: beírja az eredményt, és lépteti a napi sorozatot.
+export function recordDaily(day, stars, score) {
+  const daily = state.gems.daily;
+  const old = daily.days[day];
+  const days = { ...daily.days, [day]: { stars: Math.max(stars, old ? old.stars : 0), best: Math.max(score, old ? old.best : 0) } };
+  const keys = Object.keys(days).map(Number).sort((a, b) => a - b);
+  for (const key of keys.slice(0, Math.max(0, keys.length - DAYS_KEEP))) delete days[key];
+  const now = daily.last === day ? daily.now : daily.last === day - 1 ? daily.now + 1 : 1;
+  state.gems.daily = { ...daily, days, now, best: Math.max(now, daily.best), last: day };
+  persist();
+}
+
+export function putDailyGen(day, data) {
+  state.gems.daily = { ...state.gems.daily, gen: { day, data } };
   persist();
 }
 

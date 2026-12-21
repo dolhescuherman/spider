@@ -584,3 +584,64 @@
   50% { transform: scale(1.06) rotate(8deg); }
 }
 @media (prefers-reduced-motion: reduce) { .g-spin { animation: none; } }
+
+/* ---------- Napi pálya és győzelmi sorozat ---------- */
+
+.g-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: min(100%, 720px);
+  margin: 0 auto;
+  padding: 0 12px 8px;
+  box-sizing: border-box;
+}
+.g-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 8px 8px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+button.g-card { cursor: pointer; }
+button.g-card:active:not(:disabled) { transform: scale(0.97); }
+.g-card.go { border-color: rgba(255, 211, 90, 0.75); background: linear-gradient(135deg, rgba(255, 211, 90, 0.3), rgba(255, 95, 168, 0.22)); }
+.g-card.done { border-color: rgba(120, 230, 160, 0.5); }
+.g-card.on { border-color: rgba(255, 150, 90, 0.6); background: linear-gradient(135deg, rgba(255, 140, 70, 0.24), rgba(124, 92, 255, 0.2)); }
+.g-card.locked { opacity: 0.55; }
+.g-cardtext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.g-cardtext b { font-size: 0.95rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-cardtext small { color: var(--ink-dim); font-size: 0.78rem; line-height: 1.2; }
+.g-pill {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 40px;
+  padding: 5px 6px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.32);
+}
+.g-pill b { font-size: 1.2rem; font-weight: 800; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
+.g-pill small { font-size: 0.64rem; line-height: 1; color: var(--ink-dim); white-space: nowrap; }
+
+.g-gift {
+  margin: 0 0 8px !important;
+  padding: 7px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 150, 90, 0.55);
+  background: rgba(255, 140, 70, 0.16);
+  color: var(--ink) !important;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.g-gift.lost { border-color: rgba(255, 92, 119, 0.55); background: rgba(255, 92, 119, 0.14); }
+.g-tries { margin: 0 0 8px !important; color: var(--ink-dim) !important; font-size: 0.85rem; }

@@ -149,7 +149,14 @@ Hogyan készül:
 - **Igazodó nehézség:** ha a játékos sorra elsőre nyer, a következő pályák lépéskerete szűkül; ha sokszor elakad, enged. Nyíltan, a szabályoknál leírva; a már elkészült pályán nem változtat (nincs ajándék győzelem).
 - **Háttérgyártás:** a következő pálya külön szálon készül, amíg az előzőt játsszák; ha a telefon ezt nem tudja, a fő szálon, haladásjelzővel.
 - A legyártott pályák adatai a telefonon tárolódnak (a legutóbbi 240).
-- Hátralévő ötletek a megtartáshoz, fontossági sorrendben: győzelmi sorozat és napi pálya; megszerezhető segítségek; új alapforma (2×2-es egyezés).
+- Hátralévő ötletek a megtartáshoz, fontossági sorrendben: megszerezhető segítségek; új alapforma (2×2-es egyezés).
+
+**Győzelmi sorozat, napi pálya, próbálkozások (0.11.0).**
+- **Próbálkozások mérése:** a telefon pályánként számolja a próbálkozásokat és a nyeréseket (a pálya kezdőablakában látszik). Egy próbálkozás az első lépéssel kezdődik; ha a játékos utána kilép és újrakezdi, az vesztés.
+- **Győzelmi sorozat:** minden megnyert új pálya növeli, egy elvesztett vagy feladott új pálya nullázza. Jutalom a következő új pályán: 1 után villám, 2 után bomba is, 3-tól prizma is. Az újrajátszás nem számít.
+- **Napi pálya** (a 40. pálya után): a dátumból gyártott pálya, aznap mindenkinek ugyanaz; hétfőn könnyebb, szerdán és szombaton nehéz, vasárnap nagyon nehéz. Saját, napokban mért sorozata van.
+- A pályaválasztó tetején állandó sáv mutatja a napi pályát és a sorozatot.
+- Valódi Candy Crush-adat mérceként (2014-es minta, 15 pálya): a nyerési arány próbálkozásonként 62% és 4% között mozog, öt pálya 10% alatti. A mi legnehezebb pályáink ennél jóval engedékenyebbek; a saját próbálkozás-adatokból később lehet szigorítani.
 
 ## 6. Beállítások
 
@@ -199,7 +206,8 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 10 | Feltöltés a GitHubra (csak itt, a végén) — **kész**; telepítés a két telefonra, lapméret és húzás kipróbálása — hátravan | mindkét telefonon ikonról indul és net nélkül is megy |
 | 11 | Ékkövek: hármas-egyezős játék 30 pályával — **kész, fent van (0.8.0)** | a 30 pálya végigjátszható, menthető, magyarul és angolul is megjelenik |
 | 12 | Ékkövek bővítése: öt akadály, összetett célok, 60 pálya — **kész, fent van (0.9.0)** | mind a 60 pálya végigjátszható; a régi mentések és eredmények megmaradnak |
-| 13 | Ékkövek végtelen módja: gyártott, előre lejátszott pályák a 60. után — **a gépen kész (0.10.0)** | a 60. után mindig van következő pálya; a nehézség igazodik a játékoshoz |
+| 13 | Ékkövek végtelen módja: gyártott, előre lejátszott pályák a 60. után — **kész, fent van (0.10.0)** | a 60. után mindig van következő pálya; a nehézség igazodik a játékoshoz |
+| 14 | Ékkövek: győzelmi sorozat, napi pálya, próbálkozások mérése — **a gépen kész (0.11.0)** | a sorozat és a napi pálya a pályaválasztó tetején látszik; a jutalomkövek megjelennek az új pályán |
 
 ## 9. Kipróbálás
 

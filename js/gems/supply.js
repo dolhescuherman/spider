@@ -4,19 +4,26 @@
 
 import * as store from '../store.js';
 import { LEVELS } from './levels.js';
-import { FIRST, buildLevel, levelFrom, validData, kindOf } from './endless.js';
+import { FIRST, DAILY_BASE, isDaily, buildLevel, levelFrom, validData, kindOf } from './endless.js';
 
 const jobs = new Map();   // pálya száma → a folyamatban lévő gyártás
 let worker = null;
 let noWorker = false;
 
+// A gyártott pálya eltárolt adatai: a végtelen módé szám szerint, a napi pályáé a nap szerint.
+function dataFor(n) {
+  if (!isDaily(n)) return store.gemsGen(n);
+  const gen = store.gemsDaily().gen;
+  return gen && gen.day === n - DAILY_BASE ? gen.data : null;
+}
+
 export function levelFor(n) {
   if (n < FIRST) return LEVELS[n - 1] || null;
-  const data = store.gemsGen(n);
+  const data = dataFor(n);
   return validData(data) ? levelFrom(n, data) : null;
 }
 
-export const ready = (n) => n < FIRST || validData(store.gemsGen(n));
+export const ready = (n) => n < FIRST || validData(dataFor(n));
 
 function tell(job, progress) {
   job.progress = Math.max(job.progress, progress);
@@ -63,11 +70,12 @@ export function ensure(n, onProgress) {
   if (ready(n)) return Promise.resolve(levelFor(n));
   let job = jobs.get(n);
   if (!job) {
-    job = { n, adj: store.gemsTune().adj, watchers: new Set(), progress: 0, here: false };
+    // A napi pálya mindenkinek ugyanaz, ezért arra a saját eredményekből számolt igazítás nem hat.
+    job = { n, adj: isDaily(n) ? 0 : store.gemsTune().adj, watchers: new Set(), progress: 0, here: false };
     job.promise = new Promise((resolve) => {
       job.finish = (data) => {
         jobs.delete(n);
-        if (validData(data)) store.putGemsGen(n, data);
+        if (validData(data)) { if (isDaily(n)) store.putDailyGen(n - DAILY_BASE, data); else store.putGemsGen(n, data); }
         resolve(levelFor(n));
       };
     });
@@ -100,19 +108,54 @@ export function prepare(n) {
 
 const EXPECTED = { easy: 1.5, normal: 2, hard: 3, boss: 4 };   // ennyi próbálkozás számít rendesnek
 
-// Vesztés (vagy feladott próbálkozás) egy még meg nem nyert gyártott pályán.
-export function noteLoss(n) {
+// Vesztés (vagy feladott próbálkozás) egy még meg nem nyert gyártott pályán. Az endAttempt hívja.
+function noteLoss(n) {
   if (n < FIRST || store.gemsLevel(n)) return;
   const tune = store.gemsTune();
   store.putGemsTune(tune.adj, { n, count: tune.fails.n === n ? tune.fails.count + 1 : 1 });
 }
 
-// Egy gyártott pálya első megnyerése. A csillagok beírása ELŐTT kell hívni.
-export function noteWin(n) {
+// Egy gyártott pálya első megnyerése. Az endAttempt hívja, még a csillagok beírása előtt.
+function noteWin(n) {
   if (n < FIRST || store.gemsLevel(n)) return;
   const tune = store.gemsTune();
   const attempts = (tune.fails.n === n ? tune.fails.count : 0) + 1;
   const usual = EXPECTED[kindOf(n)];
   const delta = attempts === 1 ? -0.03 : attempts < usual ? -0.01 : attempts <= usual + 1 ? 0 : 0.02 * Math.min(4, attempts - usual - 1);
   store.putGemsTune(Math.min(0.25, Math.max(-0.25, tune.adj + delta)), { n: 0, count: 0 });
+}
+
+// ---------- Próbálkozások és győzelmi sorozat ----------
+// Egy próbálkozás az első lépéssel kezdődik, és nyeréssel, vesztéssel vagy feladással ér véget.
+// A sorozat az új (még meg nem nyert) pályákon számít: minden megnyert új pálya növeli, egy elvesztett nullázza.
+// A napi pálya ebbe nem számít bele, annak saját, napokban mért sorozata van.
+
+export function beginAttempt(n) {
+  if (!isDaily(n)) store.setGemsOpen(n);
+}
+
+// A próbálkozás vége. Nyerésnél a csillagok beírása ELŐTT kell hívni.
+// Vissza: { fresh, attempts, streak, broke } – új pálya volt-e, hányadik próbálkozás, a sorozat, és mekkora szakadt meg.
+export function endAttempt(n, won) {
+  if (isDaily(n)) return null;
+  store.setGemsOpen(0);
+  const fresh = !store.gemsLevel(n);
+  store.addGemsTry(n, won);
+  let streak = store.gemsStreak().now;
+  let broke = 0;
+  if (fresh) {
+    if (won) { noteWin(n); streak++; } else { noteLoss(n); broke = streak; streak = 0; }
+    store.putGemsStreak(streak);
+  }
+  return { fresh, attempts: store.gemsTries(n)[0], streak, broke };
+}
+
+// Új kezdés előtt: ha a pályán félbemaradt egy próbálkozás (kilépés, újrakezdés), az vesztésnek számít.
+export function abandonAttempt(n) {
+  return store.gemsOpen() === n ? endAttempt(n, false) : null;
+}
+
+// Hány különleges kővel indul a pálya a sorozat jutalmaként (0–3). Csak új pályán jár.
+export function bonusTier(n) {
+  return isDaily(n) || store.gemsLevel(n) ? 0 : Math.min(3, store.gemsStreak().now);
 }

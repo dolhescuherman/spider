@@ -19,6 +19,16 @@ const CAP = 70;                             // egy próbajátszma legfeljebb enn
 const MIN_MOVES = 10;
 const MAX_MOVES = 45;
 
+// A napi pálya is gyártott pálya: a száma a nap sorszámából jön, így aznap mindenkinek ugyanaz.
+export const DAILY_BASE = 1000000;
+export const isDaily = (n) => n >= DAILY_BASE;
+
+// A nap sorszáma a telefon saját dátuma szerint (1970. január 1. óta eltelt napok).
+export function dayNumber(date) {
+  const d = date || new Date();
+  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+}
+
 // ---------- Véletlen és apró segédek ----------
 
 function rng32(seed) {
@@ -52,6 +62,11 @@ function weighted(rnd, items) {
 
 // 'easy' (fellélegzés a nehéz után), 'normal', 'hard' (minden kör közepén), 'boss' (minden tizedik).
 export function kindOf(n) {
+  if (isDaily(n)) {
+    // A napi pálya a hét napjától függ: vasárnap nagyon nehéz, szerdán és szombaton nehéz, hétfőn könnyű.
+    const weekday = (n - DAILY_BASE + 4) % 7;   // 0 = vasárnap
+    return weekday === 0 ? 'boss' : weekday === 3 || weekday === 6 ? 'hard' : weekday === 1 ? 'easy' : 'normal';
+  }
   const pos = (n - FIRST) % 10;
   return pos === 9 ? 'boss' : pos === 4 ? 'hard' : pos === 0 || pos === 5 ? 'easy' : 'normal';
 }
@@ -62,7 +77,7 @@ export const isHard = (n) => { const kind = kindOf(n); return kind === 'hard' ||
 // (negatív = szűkebb lépéskeret). A cél az évek alatt is csak keveset csúszik lefelé.
 export function passTarget(n, adj) {
   const base = { easy: 0.74, normal: 0.55, hard: 0.36, boss: 0.26 }[kindOf(n)];
-  const drift = Math.min(0.06, (n - FIRST) / 2500);
+  const drift = isDaily(n) ? 0 : Math.min(0.06, (n - FIRST) / 2500);
   return Math.min(0.9, Math.max(0.1, base - drift + (Number(adj) || 0)));
 }
 
@@ -201,7 +216,7 @@ const LIMIT = { ice: 64, crate: 18, chain: 12, moss: 8 };
 export function makeDesign(n, variant) {
   const rnd = rng32(Math.imul(n, 7919) + Math.imul(variant + 1, 104729) + GEN * 31);
   const kind = kindOf(n);
-  const age = n - FIRST;
+  const age = isDaily(n) ? 999 : n - FIRST;
   // Aki sokadszorra sem ad jó tervet, annak egyre egyszerűbb változat jön.
   const calm = variant >= 6 ? 2 : variant >= 3 ? 1 : 0;
 
