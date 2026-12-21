@@ -219,6 +219,27 @@ const EN = {
   'Szuper!': 'Super!',
   'Remek!': 'Great!',
   'Fantasztikus!': 'Fantastic!',
+  'Törd fel az összes ládát': 'Break all the crates',
+  'Irtsd ki az összes mohát': 'Clear all the moss',
+  'Juttasd le a kulcsokat a tábla aljára': 'Bring the keys down to the bottom',
+  'Teljesítsd mindegyik célt': 'Complete every goal',
+  'Nehéz pálya': 'Hard level',
+  'Lejárt egy időzített kő': 'A timed gem ran out',
+  'Nincs több lehetséges lépés': 'No possible moves left',
+  'A ládát a mellette létrejövő egyezés töri fel. A villám és a bomba is eltalálja.':
+    'A crate breaks when you make a match next to it. Lightning and bombs hit it too.',
+  'A megerősített ládához több találat kell. A ládák alá oldalról csúsznak be a kövek.':
+    'A reinforced crate needs several hits. Gems slide in from the side under crates.',
+  'A láncra vert kő nem mozdul. Ha egyezésbe kerül, a lánc leszakad róla, a kő marad.':
+    'A chained gem cannot move. When it is part of a match, the chain breaks and the gem stays.',
+  'Ezen a pályán két cél van: mindkettőt teljesítened kell.':
+    'This level has two goals: you need to complete both.',
+  'Juttasd le a kulcsot a tábla aljára: tüntesd el alóla a köveket. A kulcs semmivel nem egyezik.':
+    'Bring the key down to the bottom of the board: clear the gems under it. The key matches nothing.',
+  'A moha minden lépés után benő egy szomszédos követ – kivéve, ha abban a lépésben irtottál belőle.':
+    'After every move the moss grows over a neighbouring gem – unless you cleared some of it in that move.',
+  'Az időzített kő lépésenként eggyel kevesebbet mutat. Tüntesd el, mielőtt nullára ér!':
+    'A timed gem counts down by one with every move. Clear it before it reaches zero!',
   'Húzz egy követ a szomszédja helyére úgy, hogy legalább három egyforma kerüljön egy sorba vagy oszlopba.':
     'Drag a gem onto its neighbour so that at least three of a kind end up in a row or a column.',
   'Négy egy sorban: villám lesz belőle, ami egy egész sort vagy oszlopot eltüntet.':

@@ -2,15 +2,28 @@
 // és minden lépésről leírást ad (mi tűnt el, mi esett le), amit a képernyő lejátszik.
 //
 // Az állás sima adat (számok és tömbök), így egy az egyben menthető. A mezők sorfolytonosan számozódnak.
-// Egy kő: { id, c, k } – c a szín (0–5, a prizmánál -1), k a fajta.
+// Egy kő: { id, c, k, t? } – c a szín (0–5, a prizmánál és a kulcsnál -1), k a fajta,
+// t az időzített kő hátralévő lépésszáma.
+//
+// Akadályok (mezőnként egy-egy szám):
+//   block – láda, 1–3 réteg. A mezőn nincs kő; a mellette létrejövő egyezés vagy egy különleges kő töri.
+//   moss  – moha. Mint egy egyrétegű láda, de minden lépés után terjed, ha abban a lépésben nem irtottak belőle.
+//   lock  – lánc a mezőn álló kövön: a kő nem mozdul és nem esik; ha egyezésbe kerül, a lánc szakad le róla.
+// A láda, a moha és a láncolt kő alá felülről nem jut kő: oda a szomszéd oszlopból csúszik át.
 
 export const NORMAL = 0;
 export const LINE_H = 1;   // egy egész sort töröl
 export const LINE_V = 2;   // egy egész oszlopot töröl
 export const BOMB = 3;     // a körülötte lévő 3×3 mezőt törli
 export const PRISM = 4;    // egy szín összes kövét törli
+export const KEY = 5;      // kulcs: semmivel nem egyezik, a tábla aljára kell juttatni
 
-export const POINTS = 20;  // egy eltüntetett kő alapértéke; láncreakcióban szorzódik
+export const POINTS = 20;       // egy eltüntetett kő alapértéke; láncreakcióban szorzódik
+export const KEY_POINTS = 300;  // egy lejuttatott kulcs
+
+const isSpecial = (g) => g.k >= LINE_H && g.k <= PRISM;
+const isLine = (g) => g.k === LINE_H || g.k === LINE_V;
+const fixed = (st, i) => st.block[i] > 0 || st.moss[i] > 0 || st.lock[i] > 0;
 
 // ---------- Véletlen: az állásban tárolt számból megy, így a parti mentés után ugyanúgy folytatódik ----------
 
@@ -26,10 +39,14 @@ const pick = (st, n) => Math.floor(random(st) * n);
 
 // ---------- Pálya felépítése ----------
 
-// A pálya térképe soronként egy szöveg: '.' mező, '_' lyuk, 'i' egy réteg jég, 'I' két réteg jég.
+// A pálya térképe soronként egy szöveg: '.' mező, '_' lyuk, 'i' / 'I' egy / két réteg jég,
+// '1' '2' '3' láda ennyi réteggel, 'x' láncolt kő, 'm' moha, 't' időzített kő.
+// A pálya `ice` térképe (ha van) jeget tesz bármi alá: ugyanakkora, 'i' / 'I' jelekkel.
 export function levelMap(level) {
   return level.map || Array.from({ length: level.rows || 8 }, () => '.'.repeat(level.cols || 8));
 }
+
+export const goalsOf = (level) => level.goals || [level.goal];
 
 export function createGame(level, seed) {
   const map = levelMap(level);
@@ -41,32 +58,79 @@ export function createGame(level, seed) {
     nextId: 1,
     mask: [],
     ice: [],
+    block: [],
+    moss: [],
+    lock: [],
     gems: [],
     score: 0,
     movesLeft: level.moves,
     used: 0,
     collected: [0, 0, 0, 0, 0, 0],
-    goal: level.goal,
+    goals: goalsOf(level),
+    keys: level.keys || null,       // { total, start, every }
+    timers: level.timers || null,   // { count, every, max }
+    keysOut: 0,      // eddig ennyi kulcs került a táblára
+    keysDone: 0,     // ennyi ért le
+    keyDue: 0,       // lépések az utolsó kulcs óta
+    timerDue: 0,
+    pendKey: 0,      // a következő feltöltéskor ennyi új kőből lesz kulcs
+    pendTimer: 0,
+    mossHit: false,  // ebben a lépésben irtottak-e mohát
+    boom: false,     // lejárt egy időzített kő
+    stuck: false,    // keverés után sincs lehetséges lépés
   };
-  for (const line of map) {
-    for (const ch of line) {
+  const timed = [];
+  map.forEach((line, r) => {
+    [...line].forEach((ch, c) => {
+      const under = level.ice ? level.ice[r][c] : '';
       st.mask.push(ch === '_' ? 0 : 1);
-      st.ice.push(ch === 'i' ? 1 : ch === 'I' ? 2 : 0);
+      st.ice.push(ch === 'I' || under === 'I' ? 2 : ch === 'i' || under === 'i' ? 1 : 0);
+      st.block.push(ch >= '1' && ch <= '3' ? Number(ch) : 0);
+      st.moss.push(ch === 'm' ? 1 : 0);
+      st.lock.push(ch === 'x' ? 1 : 0);
+      if (ch === 't') timed.push(r * st.cols + c);
       st.gems.push(null);
-    }
-  }
+    });
+  });
   // Induláskor nincs kész egyezés, de van legalább egy lehetséges lépés.
-  do { paint(st, false); } while (findRuns(st).length || !findMoves(st).length);
+  let tries = 0;
+  do {
+    paint(st, false);
+    for (const i of timed) st.gems[i].t = st.timers ? st.timers.count : 9;
+    placeKeys(st);
+    tries++;
+  } while ((findRuns(st).length || !findMoves(st).length) && tries < 400);
   return st;
 }
 
-// Színt ad a mezőknek úgy, hogy sehol ne jöjjön létre hármas. `keep`: a különleges kövek maradnak, ahol vannak.
+// Az induló kulcsok az oszlopok tetejére kerülnek.
+function placeKeys(st) {
+  st.keysOut = 0;
+  if (!st.keys) return;
+  const tops = [];
+  for (let c = 0; c < st.cols; c++) {
+    for (let r = 0; r < st.rows; r++) {
+      const i = r * st.cols + c;
+      if (!st.mask[i]) continue;
+      if (st.gems[i] && !fixed(st, i) && !st.gems[i].t) tops.push(i);
+      break;
+    }
+  }
+  const want = Math.min(st.keys.start === undefined ? 1 : st.keys.start, st.keys.total, tops.length);
+  for (let k = 0; k < want; k++) {
+    const i = tops.splice(pick(st, tops.length), 1)[0];
+    st.gems[i] = { id: st.gems[i].id, c: -1, k: KEY };
+    st.keysOut++;
+  }
+}
+
+// Színt ad a mezőknek úgy, hogy sehol ne jöjjön létre hármas. `keep`: csak a meglévő sima köveket színezi át.
 function paint(st, keep) {
   const { cols, gems } = st;
   const colorAt = (i) => (i >= 0 && gems[i] ? gems[i].c : -2);
   for (let i = 0; i < gems.length; i++) {
-    if (!st.mask[i]) continue;
-    if (keep && gems[i] && gems[i].k !== NORMAL) continue;
+    if (!st.mask[i] || st.block[i] || st.moss[i]) continue;
+    if (keep && (!gems[i] || gems[i].k !== NORMAL)) continue;
     const col = i % cols;
     let c;
     for (let tries = 0; tries < 40; tries++) {
@@ -75,7 +139,7 @@ function paint(st, keep) {
       const up = colorAt(i - cols) === c && colorAt(i - 2 * cols) === c;
       if (!left && !up) break;
     }
-    if (keep && gems[i]) gems[i].c = c;
+    if (keep) gems[i].c = c;
     else gems[i] = { id: st.nextId++, c, k: NORMAL };
   }
 }
@@ -137,7 +201,7 @@ const longestRun = (group) => group.runs.reduce((a, b) => (b.cells.length > a.ce
 
 // Az egyezés alakja dönti el, marad-e utána különleges kő:
 // 5 egy sorban → prizma, L vagy T alak → bomba, 4 egy sorban → villám.
-function planSpecial(group, swap) {
+function planSpecial(st, group, swap) {
   const longest = longestRun(group);
   const hasH = group.runs.some((r) => r.dir === 'h');
   const hasV = group.runs.some((r) => r.dir === 'v');
@@ -148,15 +212,22 @@ function planSpecial(group, swap) {
   if (kind === NORMAL) return null;
 
   // A különleges kő oda kerül, ahová a játékos húzta a követ; láncreakciónál a sor közepére.
+  // Láncolt kő helyére nem kerülhet (az a helyén marad).
+  const free = (i) => i !== undefined && i >= 0 && !st.lock[i];
   let at = -1;
-  if (swap) for (const p of swap.cells) if (group.cells.has(p)) { at = p; break; }
+  if (swap) for (const p of swap.cells) if (group.cells.has(p) && free(p)) { at = p; break; }
   const byPlayer = at >= 0;
   if (at < 0 && kind === BOMB) {
     const h = group.runs.find((r) => r.dir === 'h');
     const v = group.runs.find((r) => r.dir === 'v' && r.cells.some((i) => h.cells.includes(i)));
-    if (v) at = v.cells.find((i) => h.cells.includes(i));
+    const cross = v ? v.cells.find((i) => h.cells.includes(i)) : -1;
+    if (free(cross)) at = cross;
   }
-  if (at < 0) at = longest.cells[Math.floor(longest.cells.length / 2)];
+  if (at < 0) {
+    const mid = longest.cells[Math.floor(longest.cells.length / 2)];
+    at = free(mid) ? mid : [...group.cells].find(free);
+    if (at === undefined) return null;
+  }
   // A villám arra töröl, amerre a játékos húzott (láncreakciónál amerre a sor állt).
   if (kind === LINE_H && (byPlayer ? swap.dir : longest.dir) === 'v') kind = LINE_V;
   return { i: at, c: kind === PRISM ? -1 : group.c, k: kind };
@@ -169,19 +240,38 @@ function commonColor(st, skip) {
   return count.indexOf(Math.max(...count));
 }
 
+function around(st, i) {
+  const { rows, cols } = st;
+  const r = Math.floor(i / cols);
+  const c = i % cols;
+  const out = [];
+  if (r > 0) out.push(i - cols);
+  if (r < rows - 1) out.push(i + cols);
+  if (c > 0) out.push(i - 1);
+  if (c < cols - 1) out.push(i + 1);
+  return out;
+}
+
 // Végrehajt egy törlést: a kijelölt mezőkön lévő különleges kövek is elsülnek, és amit elérnek, az is törlődik.
-// `done`: azok a mezők, amelyek különleges kövét már máshol elszámoltuk.
-function resolve(st, cleared, done, pops, effects, makes, combo) {
+//   cleared – a találatot kapó kövek mezői (a láncolt kőről csak a lánc szakad le)
+//   done    – azok a mezők, amelyek különleges kövét már máshol elszámoltuk
+//   matched – az egyezésben álló mezők: a szomszédjukban lévő láda és moha sérül
+//   damage  – láda / moha mezője → találatok száma (a hívó előre is tehet bele)
+function resolve(st, cleared, done, { pops = [], effects = [], makes = [], combo = 1, matched = null, damage = new Map() }) {
   const { rows, cols, gems, mask } = st;
+  const hurt = (i) => damage.set(i, (damage.get(i) || 0) + 1);
   const queue = [];
-  for (const i of cleared) if (gems[i].k !== NORMAL && !done.has(i)) queue.push(i);
+  for (const i of cleared) if (isSpecial(gems[i]) && !done.has(i)) queue.push(i);
 
   let hits;
   const add = (i) => {
-    if (!mask[i] || !gems[i] || cleared.has(i)) return;
+    if (!mask[i]) return;
+    if (st.block[i] || st.moss[i]) { hurt(i); return; }
+    const g = gems[i];
+    if (!g || g.k === KEY || cleared.has(i)) return;
     cleared.add(i);
     hits++;
-    if (gems[i].k !== NORMAL) queue.push(i);
+    if (isSpecial(g)) queue.push(i);
   };
 
   while (queue.length) {
@@ -213,18 +303,52 @@ function resolve(st, cleared, done, pops, effects, makes, combo) {
     if (hits) pops.push({ i, n: hits, c: -1 });
   }
 
+  // Az egyezés melletti ládák és moha egy-egy találatot kapnak.
+  if (matched) {
+    const near = new Set();
+    for (const i of matched) for (const j of around(st, i)) if (st.block[j] || st.moss[j]) near.add(j);
+    for (const j of near) hurt(j);
+  }
+
   const per = POINTS * combo;
-  const step = { type: 'clear', cells: [], made: [], effects, pops: [], ice: [], got: [0, 0, 0, 0, 0, 0], combo, gain: cleared.size * per };
+  const step = {
+    type: 'clear', cells: [], made: [], effects, pops: [], ice: [], locks: [], blocks: [], moss: [],
+    got: [0, 0, 0, 0, 0, 0], combo, gain: 0,
+  };
+  let units = 0;
   for (const i of cleared) {
     const g = gems[i];
+    units++;
+    if (st.lock[i] > 0) {
+      st.lock[i]--;
+      step.locks.push({ i, id: g.id, left: st.lock[i] });
+      continue;
+    }
     step.cells.push({ i, id: g.id });
     if (g.c >= 0) { st.collected[g.c]++; step.got[g.c]++; }
     gems[i] = null;
     if (st.ice[i] > 0) { st.ice[i]--; step.ice.push({ i, left: st.ice[i] }); }
   }
+  for (const [i, n] of damage) {
+    if (st.moss[i]) {
+      st.moss[i] = 0;
+      st.mossHit = true;
+      step.moss.push(i);
+      units++;
+      pops.push({ i, n: 1, c: -1 });
+    } else if (st.block[i]) {
+      const take = Math.min(n, st.block[i]);
+      st.block[i] -= take;
+      step.blocks.push({ i, left: st.block[i] });
+      units += take;
+      pops.push({ i, n: take, c: -1 });
+    }
+  }
+  step.gain = units * per;
   st.score += step.gain;
   step.pops = pops.map((p) => ({ i: p.i, pts: p.n * per, c: p.c }));
   for (const m of makes) {
+    if (gems[m.i]) continue;
     const g = { id: st.nextId++, c: m.c, k: m.k };
     gems[m.i] = g;
     step.made.push({ i: m.i, id: g.id, c: g.c, k: g.k });
@@ -240,13 +364,11 @@ function clearRuns(st, runs, combo, swap) {
     for (const i of group.cells) cleared.add(i);
     const longest = longestRun(group);
     pops.push({ i: longest.cells[Math.floor(longest.cells.length / 2)], n: group.cells.size, c: group.c });
-    const make = planSpecial(group, swap);
+    const make = planSpecial(st, group, swap);
     if (make) makes.push(make);
   }
-  return resolve(st, cleared, new Set(), pops, [], makes, combo);
+  return resolve(st, cleared, new Set(), { pops, makes, combo, matched: new Set(cleared) });
 }
-
-const isLine = (g) => g.k === LINE_H || g.k === LINE_V;
 
 // Két különleges kő (vagy egy prizma és bármi) cseréje: egyezés nélkül is lépés, és nagyobbat szól.
 // A csere már megtörtént: `b` az a mező, ahová a játékos a követ húzta.
@@ -257,15 +379,20 @@ function clearCombo(st, a, b) {
   const cleared = new Set([a, b]);
   const done = new Set([a, b]);
   const effects = [];
+  const damage = new Map();
   const r = Math.floor(b / cols);
   const c = b % cols;
-  const take = (i) => { if (mask[i] && gems[i]) cleared.add(i); };
+  const take = (i) => {
+    if (!mask[i]) return;
+    if (st.block[i] || st.moss[i]) { damage.set(i, (damage.get(i) || 0) + 1); return; }
+    if (gems[i] && gems[i].k !== KEY) cleared.add(i);
+  };
   const row = (y) => { if (y < 0 || y >= rows) return; for (let x = 0; x < cols; x++) take(y * cols + x); effects.push({ t: 'row', i: y * cols + c }); };
   const col = (x) => { if (x < 0 || x >= cols) return; for (let y = 0; y < rows; y++) take(y * cols + x); effects.push({ t: 'col', i: r * cols + x }); };
 
   if (moved.k === PRISM && other.k === PRISM) {
     // Két prizma: az egész tábla.
-    gems.forEach((g, i) => { if (g) { cleared.add(i); done.add(i); } });
+    for (let i = 0; i < gems.length; i++) { take(i); if (cleared.has(i)) done.add(i); }
     effects.push({ t: 'all', i: b });
   } else if (moved.k === PRISM || other.k === PRISM) {
     // Prizma és egy kő: a kő színéből mind eltűnik. Ha a kő különleges volt, előbb mind olyanná válik.
@@ -278,7 +405,7 @@ function clearCombo(st, a, b) {
       if (!g || g.c !== partner.c) return;
       targets.push(i);
       cleared.add(i);
-      if (partner.k !== NORMAL && g.k === NORMAL) g.k = isLine(partner) ? (random(st) < 0.5 ? LINE_H : LINE_V) : BOMB;
+      if (isSpecial(partner) && g.k === NORMAL && !st.lock[i]) g.k = isLine(partner) ? (random(st) < 0.5 ? LINE_H : LINE_V) : BOMB;
     });
     effects.push({ t: 'prism', i: prismCell, targets });
   } else if (isLine(moved) && isLine(other)) {
@@ -294,44 +421,157 @@ function clearCombo(st, a, b) {
     }
     effects.push({ t: 'bomb', i: b, r: 2 });
   }
-  return resolve(st, cleared, done, [{ i: b, n: cleared.size, c: -1 }], effects, [], 1);
+  return resolve(st, cleared, done, { pops: [{ i: b, n: cleared.size, c: -1 }], effects, damage });
 }
 
 // ---------- Leesés és feltöltés ----------
 
-// Oszloponként a kövek lecsúsznak az üres mezőkre (a lyukakon átesnek), felülről újak érkeznek.
-function fall(st) {
-  const { rows, cols, gems, mask } = st;
-  const step = { type: 'fall', moves: [], spawns: [] };
-  for (let c = 0; c < cols; c++) {
-    const cells = [];
-    for (let r = rows - 1; r >= 0; r--) if (mask[r * cols + c]) cells.push(r * cols + c);
-    let write = 0;
-    for (let read = 0; read < cells.length; read++) {
-      const g = gems[cells[read]];
-      if (!g) continue;
-      if (read !== write) {
-        gems[cells[write]] = g;
-        gems[cells[read]] = null;
-        step.moves.push({ id: g.id, from: cells[read], to: cells[write] });
+// Az oszlop mezői alulról felfelé, a rögzített mezők (láda, moha, láncolt kő) mentén szakaszokra bontva.
+// Az utolsó szakasz a legfelső: csak ebbe érkezik új kő (ha az oszlop teteje nem rögzített).
+function segments(st, c) {
+  const list = [];
+  let seg = [];
+  for (let r = st.rows - 1; r >= 0; r--) {
+    const i = r * st.cols + c;
+    if (!st.mask[i]) continue;
+    if (fixed(st, i)) { list.push({ cells: seg, open: false }); seg = []; } else seg.push(i);
+  }
+  list.push({ cells: seg, open: true });
+  return list;
+}
+
+// Szakaszonként a kövek lecsúsznak az üres mezőkre (a lyukakon átesnek); a legfelső szakaszba újak érkeznek.
+function compact(st, spawned) {
+  const { gems } = st;
+  for (let c = 0; c < st.cols; c++) {
+    for (const { cells, open } of segments(st, c)) {
+      let write = 0;
+      for (let read = 0; read < cells.length; read++) {
+        const g = gems[cells[read]];
+        if (!g) continue;
+        if (read !== write) { gems[cells[write]] = g; gems[cells[read]] = null; }
+        write++;
       }
-      write++;
-    }
-    for (let k = write; k < cells.length; k++) {
-      const g = { id: st.nextId++, c: pick(st, st.colors), k: NORMAL };
-      gems[cells[k]] = g;
-      step.spawns.push({ id: g.id, c: g.c, k: g.k, to: cells[k], n: k - write });
+      if (!open) continue;
+      for (let k = write; k < cells.length; k++) {
+        const g = { id: st.nextId++, c: pick(st, st.colors), k: NORMAL };
+        gems[cells[k]] = g;
+        spawned.push({ g, col: c, n: k - write });
+      }
     }
   }
-  return step;
+}
+
+// Ahová felülről nem jut kő (láda, moha vagy láncolt kő alatt), oda a fölötte lévő sor szomszédos
+// oszlopából csúszik át egy. Szakaszonként egyet mozdít; igaz, ha történt valami.
+function slide(st) {
+  const { cols, gems, mask } = st;
+  let any = false;
+  for (let c = 0; c < cols; c++) {
+    for (const { cells } of segments(st, c)) {
+      for (let k = cells.length - 1; k >= 0; k--) {
+        const i = cells[k];
+        if (gems[i]) break;                 // az üres mezők a szakasz tetején vannak
+        const r = Math.floor(i / cols);
+        if (r === 0) continue;
+        const from = [];
+        for (const x of [c - 1, c + 1]) {
+          if (x < 0 || x >= cols) continue;
+          const j = (r - 1) * cols + x;
+          if (mask[j] && gems[j] && !fixed(st, j)) from.push(j);
+        }
+        if (!from.length) continue;
+        const j = from.length === 1 ? from[0] : from[pick(st, 2)];
+        gems[i] = gems[j];
+        gems[j] = null;
+        any = true;
+        break;
+      }
+    }
+  }
+  return any;
+}
+
+// Egy kör leesés. Null, ha már semmi nem mozdul.
+function fallOnce(st) {
+  const { gems } = st;
+  const before = new Map();
+  gems.forEach((g, i) => { if (g) before.set(g.id, i); });
+  const spawned = [];
+  compact(st, spawned);
+  if (slide(st)) compact(st, spawned);
+
+  // Az esedékes kulcs és időzített kő az újonnan érkezők közül kerül ki.
+  if (spawned.length && st.pendKey > 0) {
+    const g = spawned[pick(st, spawned.length)].g;
+    g.c = -1;
+    g.k = KEY;
+    st.pendKey--;
+    st.keysOut++;
+    st.keyDue = 0;
+  }
+  if (st.pendTimer > 0 && st.timers) {
+    const plain = spawned.filter((x) => x.g.k === NORMAL);
+    if (plain.length) {
+      plain[pick(st, plain.length)].g.t = st.timers.count;
+      st.pendTimer--;
+    }
+  }
+
+  const now = new Map();
+  gems.forEach((g, i) => { if (g) now.set(g.id, i); });
+  const step = { type: 'fall', moves: [], spawns: [] };
+  for (const [id, from] of before) {
+    const to = now.get(id);
+    if (to !== undefined && to !== from) step.moves.push({ id, from, to });
+  }
+  for (const { g, col, n } of spawned) {
+    const spawn = { id: g.id, c: g.c, k: g.k, to: now.get(g.id), n, col };
+    if (g.t) spawn.t = g.t;
+    step.spawns.push(spawn);
+  }
+  return step.moves.length || step.spawns.length ? step : null;
+}
+
+// Az oszlopa aljára ért kulcsok mezői.
+function keysAtExit(st) {
+  const out = [];
+  for (let c = 0; c < st.cols; c++) {
+    for (let r = st.rows - 1; r >= 0; r--) {
+      const i = r * st.cols + c;
+      if (!st.mask[i]) continue;
+      if (st.gems[i] && st.gems[i].k === KEY) out.push(i);
+      break;
+    }
+  }
+  return out;
+}
+
+// Addig esnek a kövek, amíg van hová; a leért kulcsok közben kikerülnek a tábláról.
+function drop(st, steps) {
+  for (let round = 0; round < 40; round++) {
+    for (let guard = 0; guard < 400; guard++) {
+      const step = fallOnce(st);
+      if (!step) break;
+      steps.push(step);
+    }
+    const out = keysAtExit(st);
+    if (!out.length) return;
+    const step = { type: 'exit', cells: out.map((i) => ({ i, id: st.gems[i].id })), gain: out.length * KEY_POINTS };
+    for (const i of out) st.gems[i] = null;
+    st.keysDone += out.length;
+    st.score += step.gain;
+    steps.push(step);
+  }
 }
 
 // Láncreakció: amíg a leesés után új egyezés áll elő, újra törlünk, egyre nagyobb szorzóval.
 function cascade(st, steps, combo, swap) {
-  for (;;) {
+  for (let guard = 0; guard < 200; guard++) {
     const runs = findRuns(st);
     if (!runs.length) return;
-    steps.push(clearRuns(st, runs, combo, swap), fall(st));
+    steps.push(clearRuns(st, runs, combo, swap));
+    drop(st, steps);
     swap = null;
     combo++;
   }
@@ -346,7 +586,7 @@ function neighbours(st, a, b) {
   return d === 1 && Math.floor(a / st.cols) === Math.floor(b / st.cols);
 }
 
-const isCombo = (x, y) => x.k === PRISM || y.k === PRISM || (x.k !== NORMAL && y.k !== NORMAL);
+const isCombo = (x, y) => x.k !== KEY && y.k !== KEY && (x.k === PRISM || y.k === PRISM || (isSpecial(x) && isSpecial(y)));
 
 // Van-e az adott mezőn át legalább hármas sor vagy oszlop?
 function runAt(st, i) {
@@ -368,7 +608,7 @@ function runAt(st, i) {
 
 function legal(st, a, b) {
   const { gems } = st;
-  if (!gems[a] || !gems[b]) return false;
+  if (!gems[a] || !gems[b] || st.lock[a] || st.lock[b]) return false;
   if (isCombo(gems[a], gems[b])) return true;
   [gems[a], gems[b]] = [gems[b], gems[a]];
   const ok = runAt(st, a) || runAt(st, b);
@@ -393,28 +633,82 @@ export function findMoves(st) {
 // Megcseréli az `a` és `b` mezőn álló követ (`a`-ról húzva `b`-re). Ha ebből nem lesz egyezés, a lépés
 // szabálytalan: az állás nem változik, az eredmény null. Különben a lejátszandó lépések listája.
 export function applyMove(st, a, b) {
-  if (st.movesLeft <= 0 || !neighbours(st, a, b) || !legal(st, a, b)) return null;
+  if (st.movesLeft <= 0 || st.boom || st.stuck || !neighbours(st, a, b) || !legal(st, a, b)) return null;
   const { gems } = st;
+  const firstNew = st.nextId;
   const combo = isCombo(gems[a], gems[b]);
+  st.mossHit = false;
   [gems[a], gems[b]] = [gems[b], gems[a]];
   const steps = [];
   if (combo) {
-    steps.push(clearCombo(st, a, b), fall(st));
+    steps.push(clearCombo(st, a, b));
+    drop(st, steps);
     cascade(st, steps, 2, null);
   } else {
     cascade(st, steps, 1, { cells: [b, a], dir: Math.abs(a - b) === 1 ? 'h' : 'v' });
   }
   st.movesLeft--;
   st.used++;
+  if (goalLeft(st).total > 0) {
+    tick(st, steps, firstNew);
+    if (!st.boom) spread(st, steps);
+    schedule(st);
+  }
   if (!result(st)) reshuffle(st, steps);
   return steps;
 }
 
-// Ha nem maradt lehetséges lépés, a kövek összekeverednek.
+// Az időzített kövek eggyel kevesebbet mutatnak (az ebben a lépésben érkezettek még nem).
+function tick(st, steps, firstNew) {
+  const cells = [];
+  st.gems.forEach((g, i) => {
+    if (!g || !(g.t > 0) || g.id >= firstNew) return;
+    g.t--;
+    cells.push({ i, id: g.id, t: g.t });
+    if (g.t <= 0) st.boom = true;
+  });
+  if (cells.length) steps.push({ type: 'tick', cells });
+}
+
+// Ha ebben a lépésben nem irtottak mohát, az egy szomszédos sima követ benő.
+function spread(st, steps) {
+  if (st.mossHit) return;
+  const options = [];
+  st.moss.forEach((m, i) => {
+    if (!m) return;
+    for (const j of around(st, i)) {
+      const g = st.gems[j];
+      if (st.mask[j] && g && g.k === NORMAL && !g.t && !st.lock[j]) options.push([i, j]);
+    }
+  });
+  if (!options.length) return;
+  const [from, to] = options[pick(st, options.length)];
+  const id = st.gems[to].id;
+  st.gems[to] = null;
+  st.moss[to] = 1;
+  steps.push({ type: 'spread', from, to, id });
+}
+
+// Mikor jön a következő kulcs és időzített kő.
+function schedule(st) {
+  if (st.keys) {
+    st.keyDue++;
+    const onBoard = st.gems.some((g) => g && g.k === KEY);
+    const every = st.keys.every || 99;
+    if (!st.pendKey && st.keysOut < st.keys.total && (!onBoard || st.keyDue >= every)) { st.pendKey++; st.keyDue = 0; }
+  }
+  if (st.timers && st.timers.every) {
+    st.timerDue++;
+    const count = st.gems.filter((g) => g && g.t > 0).length;
+    if (st.timerDue >= st.timers.every && count + st.pendTimer < (st.timers.max || 3)) { st.pendTimer++; st.timerDue = 0; }
+  }
+}
+
+// Ha nem maradt lehetséges lépés, a szabadon álló kövek összekeverednek.
 function reshuffle(st, steps) {
   if (findMoves(st).length) return;
   const cells = [];
-  st.gems.forEach((g, i) => { if (g) cells.push(i); });
+  st.gems.forEach((g, i) => { if (g && g.k !== KEY && !st.lock[i]) cells.push(i); });
   let ok = false;
   for (let tries = 0; tries < 60 && !ok; tries++) {
     const list = cells.map((i) => st.gems[i]);
@@ -430,29 +724,39 @@ function reshuffle(st, steps) {
     paint(st, true);
     ok = !findRuns(st).length && findMoves(st).length > 0;
   }
-  steps.push({ type: 'shuffle', gems: cells.map((i) => ({ id: st.gems[i].id, to: i, c: st.gems[i].c, k: st.gems[i].k })) });
+  if (!ok && !findMoves(st).length) st.stuck = true;
+  const list = [];
+  st.gems.forEach((g, i) => { if (g) list.push({ id: g.id, to: i, c: g.c, k: g.k }); });
+  steps.push({ type: 'shuffle', gems: list });
 }
 
 // ---------- Cél és eredmény ----------
 
-export function iceLeft(st) {
-  let n = 0;
-  for (const layers of st.ice) n += layers;
-  return n;
-}
+const sum = (list) => list.reduce((a, b) => a + b, 0);
 
-// Mennyi van még hátra a célból (0 = kész). Gyűjtésnél színenként is megadja.
+export const iceLeft = (st) => sum(st.ice);
+export const cratesLeft = (st) => sum(st.block);
+export const mossLeft = (st) => sum(st.moss);
+export const keysLeft = (st) => (st.keys ? st.keys.total - st.keysDone : 0);
+
+// Mennyi van még hátra a célokból (0 = kész), célonként is. Gyűjtésnél színenként is megadja.
 export function goalLeft(st) {
-  const goal = st.goal;
-  if (goal.type === 'score') return { total: Math.max(0, goal.target - st.score) };
-  if (goal.type === 'ice') return { total: iceLeft(st) };
-  const each = goal.want.map(([c, n]) => Math.max(0, n - st.collected[c]));
-  return { total: each.reduce((a, b) => a + b, 0), each };
+  const parts = st.goals.map((goal) => {
+    if (goal.type === 'score') return { type: 'score', left: Math.max(0, goal.target - st.score) };
+    if (goal.type === 'ice') return { type: 'ice', left: iceLeft(st) };
+    if (goal.type === 'crate') return { type: 'crate', left: cratesLeft(st) };
+    if (goal.type === 'moss') return { type: 'moss', left: mossLeft(st) };
+    if (goal.type === 'keys') return { type: 'keys', left: keysLeft(st) };
+    const each = goal.want.map(([c, n]) => Math.max(0, n - st.collected[c]));
+    return { type: 'collect', left: sum(each), each };
+  });
+  return { total: sum(parts.map((p) => p.left)), parts };
 }
 
 // 'won', 'lost', vagy null, ha még tart a pálya.
 export function result(st) {
   if (goalLeft(st).total === 0) return 'won';
+  if (st.boom || st.stuck) return 'lost';
   return st.movesLeft <= 0 ? 'lost' : null;
 }
 
@@ -465,7 +769,7 @@ export function starsFor(level, score) {
 export function finale(st) {
   const steps = [];
   const plain = [];
-  st.gems.forEach((g, i) => { if (g && g.k === NORMAL) plain.push(i); });
+  st.gems.forEach((g, i) => { if (g && g.k === NORMAL && !st.lock[i]) plain.push(i); });
   const converted = [];
   while (st.movesLeft > 0 && plain.length) {
     const i = plain.splice(pick(st, plain.length), 1)[0];
@@ -478,9 +782,10 @@ export function finale(st) {
   // Amíg van különleges kő a táblán, mind elsül (a láncreakciók újakat is létrehozhatnak).
   for (let round = 0; round < 12; round++) {
     const cleared = new Set();
-    st.gems.forEach((g, i) => { if (g && g.k !== NORMAL) cleared.add(i); });
+    st.gems.forEach((g, i) => { if (g && isSpecial(g)) cleared.add(i); });
     if (!cleared.size) break;
-    steps.push(resolve(st, cleared, new Set(), [], [], [], 1), fall(st));
+    steps.push(resolve(st, cleared, new Set(), {}));
+    drop(st, steps);
     cascade(st, steps, 2, null);
   }
   return steps;
@@ -494,29 +799,61 @@ export function restoreGame(level, data) {
     const fresh = createGame(level, 1);
     const n = fresh.gems.length;
     if (!data || data.rows !== fresh.rows || data.cols !== fresh.cols) return null;
-    if (!Array.isArray(data.gems) || data.gems.length !== n || !Array.isArray(data.ice) || data.ice.length !== n) return null;
+    const full = (x) => Array.isArray(x) && x.length === n;
+    const whole = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
+    if (!full(data.gems) || !full(data.ice)) return null;
+    // Az akadályok előtti változat mentésében ezek a tömbök még nincsenek: az csak akadály nélküli pályán jó.
+    const old = data.block === undefined;
+    if (old && (fresh.block.some(Boolean) || fresh.moss.some(Boolean) || fresh.lock.some(Boolean) || fresh.keys || fresh.timers)) return null;
+    if (!old && (!full(data.block) || !full(data.moss) || !full(data.lock))) return null;
+
     const ids = new Set();
     const gems = [];
     const ice = [];
+    const block = [];
+    const moss = [];
+    const lock = [];
     for (let i = 0; i < n; i++) {
       const g = data.gems[i];
-      if (!fresh.mask[i]) { if (g !== null) return null; gems.push(null); ice.push(0); continue; }
+      const b = old ? 0 : data.block[i];
+      const m = old ? 0 : data.moss[i];
+      const l = old ? 0 : data.lock[i];
+      if (!whole(b, fresh.block[i]) || !whole(m, fresh.mask[i]) || !whole(l, fresh.lock[i]) || (b && m)) return null;
+      if (!whole(data.ice[i], fresh.ice[i])) return null;
+      block.push(b); moss.push(m); lock.push(l); ice.push(data.ice[i]);
+      if (!fresh.mask[i] || b || m) { if (g !== null) return null; gems.push(null); continue; }
+      if (g === null) { if (l) return null; gems.push(null); continue; }
       if (!g || !Number.isInteger(g.id) || g.id < 1 || ids.has(g.id)) return null;
-      if (![NORMAL, LINE_H, LINE_V, BOMB, PRISM].includes(g.k)) return null;
-      if (g.k === PRISM ? g.c !== -1 : !(Number.isInteger(g.c) && g.c >= 0 && g.c < level.colors)) return null;
+      if (![NORMAL, LINE_H, LINE_V, BOMB, PRISM, KEY].includes(g.k)) return null;
+      if (g.k === PRISM || g.k === KEY ? g.c !== -1 : !(Number.isInteger(g.c) && g.c >= 0 && g.c < level.colors)) return null;
+      if (g.k === KEY && !fresh.keys) return null;
+      if (l && g.k !== NORMAL) return null;
       ids.add(g.id);
-      gems.push({ id: g.id, c: g.c, k: g.k });
-      const layers = data.ice[i];
-      if (!Number.isInteger(layers) || layers < 0 || layers > fresh.ice[i]) return null;
-      ice.push(layers);
+      const gem = { id: g.id, c: g.c, k: g.k };
+      if (g.t !== undefined) {
+        if (!fresh.timers || g.k === KEY || !Number.isInteger(g.t) || g.t < 1 || g.t > 99) return null;
+        gem.t = g.t;
+      }
+      gems.push(gem);
     }
-    const whole = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
     if (!whole(data.score, 1e9) || !whole(data.movesLeft, level.moves) || !whole(data.used, 1e6)) return null;
     if (!whole(data.nextId, 1e9) || !whole(data.seed, 0xffffffff)) return null;
     if (!Array.isArray(data.collected) || data.collected.length !== 6 || !data.collected.every((x) => whole(x, 1e7))) return null;
-    const st = { ...fresh, gems, ice, score: data.score, movesLeft: data.movesLeft, used: data.used, seed: data.seed, collected: data.collected.slice() };
+    const total = fresh.keys ? fresh.keys.total : 0;
+    const count = (x, max) => (x === undefined ? 0 : whole(x, max) ? x : -1);
+    const extra = {
+      keysOut: count(data.keysOut, total), keysDone: count(data.keysDone, total),
+      keyDue: count(data.keyDue, 1e6), timerDue: count(data.timerDue, 1e6),
+      pendKey: count(data.pendKey, total), pendTimer: count(data.pendTimer, 99),
+    };
+    if (Object.values(extra).some((x) => x < 0) || extra.keysDone > extra.keysOut) return null;
+    const st = {
+      ...fresh, ...extra, gems, ice, block, moss, lock,
+      score: data.score, movesLeft: data.movesLeft, used: data.used, seed: data.seed, collected: data.collected.slice(),
+      mossHit: false, boom: false, stuck: false,
+    };
     st.nextId = Math.max(data.nextId, ...ids) + 1;
-    if (findRuns(st).length || result(st)) return null;
+    if (findRuns(st).length || result(st) || !findMoves(st).length) return null;
     return st;
   } catch {
     return null;
@@ -526,25 +863,46 @@ export function restoreGame(level, data) {
 // ---------- Tipp és gépi játékos ----------
 
 function clone(st) {
-  return { ...st, ice: st.ice.slice(), collected: st.collected.slice(), gems: st.gems.map((g) => (g ? { ...g } : null)) };
+  return {
+    ...st,
+    ice: st.ice.slice(), block: st.block.slice(), moss: st.moss.slice(), lock: st.lock.slice(),
+    collected: st.collected.slice(), gems: st.gems.map((g) => (g ? { ...g } : null)),
+  };
+}
+
+// Mennyi munka van még hátra (kisebb = jobb): a célok, a kulcsok távolsága az aljától, a moha
+// és a lejáróban lévő időzített kövek együtt.
+function burden(st) {
+  let x = 0;
+  for (const p of goalLeft(st).parts) {
+    if (p.type === 'score') continue;
+    x += p.type === 'keys' ? p.left * 14 : p.type === 'moss' ? p.left * 2 : p.left;
+  }
+  x += mossLeft(st) * 3;
+  st.gems.forEach((g, i) => {
+    if (!g) return;
+    if (g.k === KEY) x += st.rows - 1 - Math.floor(i / st.cols);
+    else if (g.t > 0) x += g.t >= 12 ? 0.5 : ((12 - g.t) ** 2) / 4;
+  });
+  if (st.boom) x += 1000;
+  return x;
 }
 
 // Mennyit ér egy lépés: kipróbálja egy másolaton. A cél felé haladás többet nyom, mint a pont.
 // A másolat más véletlennel pótol, így a „jövőbe látás” nem segít.
-function rate(st, move) {
+function rate(st, move, before) {
   const copy = clone(st);
   copy.seed = (copy.seed ^ 0x5bd1e995) >>> 0;
-  const before = goalLeft(copy).total;
   applyMove(copy, move.a, move.b);
-  const progress = st.goal.type === 'score' ? 0 : before - goalLeft(copy).total;
-  return progress * 150 + (copy.score - st.score);
+  return (before - burden(copy)) * 150 + (copy.score - st.score);
 }
 
 export function bestMove(st) {
+  const before = burden(st);
   let best = null;
-  let bestValue = -1;
+  let bestValue = -Infinity;
   for (const move of findMoves(st)) {
-    const value = rate(st, move);
+    const value = rate(st, move, before);
     if (value > bestValue) { bestValue = value; best = move; }
   }
   return best;
@@ -563,7 +921,7 @@ export function autoPlay(level, seed, skill, free) {
     applyMove(st, move.a, move.b);
     done = result(st);
     if (done === 'won' && needed === null) needed = st.used;
-    if (done && !free) break;
+    if (done === 'lost' || (done && !free)) break;
   }
   const scoreAtEnd = st.score;
   if (done === 'won' && !free) finale(st);

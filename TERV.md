@@ -131,6 +131,16 @@ Hogyan készül:
 - A szabálymotor (`js/gems/engine.js`) külön áll a képernyőtől, és a véletlene magból számolt: ugyanaz az állás ugyanúgy folytatódik mentés után is.
 - A pályák lépéskeretét és csillaghatárait **gépi játékos** lőtte be: pályánként több száz lejátszott játszmából, úgy, hogy egy figyelmes játékos az első pályákon szinte mindig, az utolsókon nagyjából minden második próbálkozásra jusson át. Ez kiindulás – valódi játék után érdemes finomítani.
 
+**Bővítés haladó játékosoknak (0.9.0): 60 pálya, öt akadály.** A versenytársak (Candy Crush, Royal Match) vizsgálata alapján: a nehézség ott sem a több akadályból jön, hanem a régi és új akadályok keveréséből és a több rétegből; az újdonságokat lépcsőzetesen vezetik be; a nehéz pályák rövidebbek; a gyakorlott játékost a tervezés köti le, a puszta szerencse elriasztja.
+- **Láda** (1–3 réteg): a mellette létrejövő egyezés vagy különleges kő töri; alá oldalról csúsznak be a kövek.
+- **Lánc**: a láncra vert kő nem mozdul és nem esik; egyezés szakítja le róla.
+- **Moha**: lépésenként terjed, ha abban a lépésben nem irtottak belőle.
+- **Időzített kő**: lépésenként visszaszámol; nullánál vége a pályának.
+- **Kulcs**: semmivel nem egyezik, a tábla aljára kell juttatni. A kulcsok kezdéstől a táblán vannak (ha lépésenként érkeztek, túl sok múlt a szerencsén).
+- **Összetett célok**: egy pályán több cél is lehet, mind kell. A szándékosan nehéz pályákat piros pont jelöli.
+- 31–40: az akadályok egyenként, magyarázattal; 41–50: keverve; 51–60: szűk lépéskerettel. A belövő gépi játékos átjutása a 31. pályán kb. 90%, a 60.-on kb. 30%.
+- Amit a versenytársakból szándékosan **nem** vettünk át: életek, várakozás, megvehető segítségek, reklám.
+
 ## 6. Beállítások
 
 - játékos neve
@@ -177,7 +187,8 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 8 | Sakk: tábla, szabályok, két játékos egy telefonon — **kész** | egy teljes parti szabályosan végigjátszható, mattal és döntetlennel |
 | 9 | Sakk: gépi ellenfél három szinttel — **kész** | a gép mindhárom szinten szabályosan és pár másodpercen belül lép |
 | 10 | Feltöltés a GitHubra (csak itt, a végén) — **kész**; telepítés a két telefonra, lapméret és húzás kipróbálása — hátravan | mindkét telefonon ikonról indul és net nélkül is megy |
-| 11 | Ékkövek: hármas-egyezős játék 30 pályával — **a gépen kész (0.8.0), feltöltés hátravan** | a 30 pálya végigjátszható, menthető, magyarul és angolul is megjelenik |
+| 11 | Ékkövek: hármas-egyezős játék 30 pályával — **kész, fent van (0.8.0)** | a 30 pálya végigjátszható, menthető, magyarul és angolul is megjelenik |
+| 12 | Ékkövek bővítése: öt akadály, összetett célok, 60 pálya — **a gépen kész (0.9.0)** | mind a 60 pálya végigjátszható; a régi mentések és eredmények megmaradnak |
 
 ## 9. Kipróbálás
 

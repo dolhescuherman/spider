@@ -3,7 +3,7 @@
 import { s } from './dom.js';
 
 // Feltöltés előtt ezt és az sw.js VERSION értékét együtt kell növelni.
-export const APP_VERSION = '0.8.1';
+export const APP_VERSION = '0.9.0';
 
 // Nehézségi fokozatok. Minden játékban ugyanaz a három név, de mást jelent:
 // `rules` a játék szabályainak szóló beállítás, `about` a rövid magyarázat a játékosnak.

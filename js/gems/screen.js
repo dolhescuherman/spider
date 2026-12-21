@@ -5,8 +5,11 @@ import { h, s, confirmDialog } from '../dom.js';
 import { t } from '../i18n.js';
 import { feedback } from '../sound.js';
 import { LEVELS } from './levels.js';
-import { createGame, restoreGame, applyMove, finale, result, starsFor, bestMove, levelMap, iceLeft } from './engine.js';
-import { gemSprite, gemEl, dressGem, gemIcon, starSvg, GEM_COLORS } from './art.js';
+import {
+  createGame, restoreGame, applyMove, finale, result, starsFor, bestMove, levelMap, goalsOf,
+  iceLeft, cratesLeft, mossLeft, keysLeft,
+} from './engine.js';
+import { gemSprite, gemEl, dressGem, gemIcon, starSvg, obEl, setOb, obIcon, setTimer, GEM_COLORS } from './art.js';
 
 const sleep = (ms) => (ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve());
 const overlay = () => document.getElementById('overlay');
@@ -15,20 +18,33 @@ const fmt = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, '\u202f');
 
 const PRAISE = ['', '', 'Szép!', 'Szuper!', 'Remek!', 'Fantasztikus!'];
 
+const GOAL_TEXT = {
+  ice: 'Törd fel az összes jeget',
+  collect: 'Gyűjtsd össze a köveket',
+  crate: 'Törd fel az összes ládát',
+  moss: 'Irtsd ki az összes mohát',
+  keys: 'Juttasd le a kulcsokat a tábla aljára',
+};
+
 function goalText(level) {
-  const goal = level.goal;
+  const goals = goalsOf(level);
+  if (goals.length > 1) return t('Teljesítsd mindegyik célt');
+  const goal = goals[0];
   if (goal.type === 'score') return t('Érj el {0} pontot', fmt(goal.target));
-  if (goal.type === 'ice') return t('Törd fel az összes jeget');
-  return t('Gyűjtsd össze a köveket');
+  return t(GOAL_TEXT[goal.type]);
 }
 
 // A cél jelzői: mindegyik egy kis ábra és a még hátralévő mennyiség (ha megvan, pipa).
 function goalChips(level) {
-  const goal = level.goal;
   const items = [];
-  if (goal.type === 'score') items.push({ icon: starSvg('g-target'), left: (v) => goal.target - v.score });
-  else if (goal.type === 'ice') items.push({ icon: h('i', { class: 'g-iceicon' }), left: (v) => v.ice });
-  else for (const [c, need] of goal.want) items.push({ icon: gemIcon(c), left: (v) => need - v.collected[c] });
+  for (const goal of goalsOf(level)) {
+    if (goal.type === 'score') items.push({ icon: starSvg('g-target'), left: (v) => goal.target - v.score });
+    else if (goal.type === 'ice') items.push({ icon: h('i', { class: 'g-iceicon' }), left: (v) => v.ice });
+    else if (goal.type === 'crate') items.push({ icon: obIcon('crate'), left: (v) => v.crate });
+    else if (goal.type === 'moss') items.push({ icon: obIcon('moss'), left: (v) => v.moss });
+    else if (goal.type === 'keys') items.push({ icon: obIcon('key'), left: (v) => v.keys });
+    else for (const [c, need] of goal.want) items.push({ icon: gemIcon(c), left: (v) => need - v.collected[c] });
+  }
   for (const item of items) {
     item.num = h('b');
     item.el = h('span', { class: 'g-chip' }, item.icon, item.num);
@@ -57,7 +73,7 @@ function mapScreen(ctx) {
     if (record) stars += record.stars;
     const open = n <= unlocked;
     return h('button', {
-      class: 'g-node' + (open ? (record ? ' done' : ' next') : ' locked'),
+      class: 'g-node' + (open ? (record ? ' done' : ' next') : ' locked') + (level.hard ? ' hard' : ''),
       type: 'button',
       disabled: !open,
       'aria-label': t('{0}. pálya', n),
@@ -70,6 +86,10 @@ function mapScreen(ctx) {
         s('path', { d: 'M7 10V7a5 5 0 0110 0v3h1.5a1 1 0 011 1v8a1 1 0 01-1 1h-13a1 1 0 01-1-1v-8a1 1 0 011-1zm2 0h6V7a3 3 0 00-6 0z' })),
     save && save.n === n ? h('i', { class: 'g-dot' }) : null);
   });
+
+  // A soron következő pálya legyen szem előtt, ne kelljen odagörgetni.
+  const current = nodes[Math.min(unlocked, nodes.length) - 1];
+  requestAnimationFrame(() => { if (current.isConnected) current.scrollIntoView({ block: 'center' }); });
 
   return h('div', { class: 'screen gems' },
     gemSprite(),
@@ -98,7 +118,7 @@ function playLevel(ctx, n) {
   const barMax = level.stars[2] * 1.12;
 
   let st = null;
-  let view = { moves: 0, score: 0, collected: [0, 0, 0, 0, 0, 0], ice: 0 };   // amit a fejléc éppen mutat
+  let view = { moves: 0, score: 0, collected: [0, 0, 0, 0, 0, 0], ice: 0, crate: 0, moss: 0, keys: 0 };   // amit a fejléc éppen mutat
   let busy = false;
   let over = false;
   let token = 0;          // új pályakezdéskor nő: a régi animációk ebből tudják, hogy már nem érvényesek
@@ -111,6 +131,7 @@ function playLevel(ctx, n) {
   let openModal = null;
   const els = new Map();  // kő azonosítója → eleme
   const tiles = [];       // mező → háttércsempe (lyuknál null)
+  const obs = { crate: new Map(), moss: new Map(), chain: new Map() };   // mező → az akadály eleme
 
   const movesEl = h('b', null, '0');
   const movesBox = h('div', { class: 'g-moves' }, movesEl, h('span', null, 'lépés'));
@@ -148,7 +169,7 @@ function playLevel(ctx, n) {
   const colOf = (i) => i % cols;
   const putAt = (el, c, r) => { el.style.transform = 'translate3d(' + c * cell + 'px,' + r * cell + 'px,0)'; };
   const put = (el, i) => putAt(el, colOf(i), rowOf(i));
-  const elAt = (i) => els.get(st.gems[i].id);
+  const elAt = (i) => (st.gems[i] ? els.get(st.gems[i].id) : null);
 
   // ---------- Fejléc ----------
 
@@ -162,7 +183,10 @@ function playLevel(ctx, n) {
   }
 
   function syncView() {
-    view = { moves: st.movesLeft, score: st.score, collected: st.collected.slice(), ice: iceLeft(st) };
+    view = {
+      moves: st.movesLeft, score: st.score, collected: st.collected.slice(),
+      ice: iceLeft(st), crate: cratesLeft(st), moss: mossLeft(st), keys: keysLeft(st),
+    };
   }
 
   // ---------- Tábla ----------
@@ -185,12 +209,38 @@ function playLevel(ctx, n) {
     setTimeout(() => el.classList.remove('born'), 420);
   }
 
+  function addOb(kind, i, layers) {
+    const el = obEl(kind, layers);
+    put(el, i);
+    boardEl.append(el);
+    obs[kind].set(i, el);
+    return el;
+  }
+
+  function dropOb(kind, i) {
+    const el = obs[kind].get(i);
+    if (!el) return;
+    obs[kind].delete(i);
+    el.classList.add('gone');
+    setTimeout(() => el.remove(), 260 * speed + 20);
+  }
+
+  // Rövid rázkódás: találatot kapott láda, vagy lánc, amihez hozzáértek.
+  function shake(el) {
+    if (!el) return;
+    el.classList.remove('hit');
+    void el.offsetWidth;
+    el.classList.add('hit');
+    setTimeout(() => el.classList.remove('hit'), 320);
+  }
+
   function layout() {
     frameEl.style.width = cols * cell + 'px';
     frameEl.style.height = rows * cell + 'px';
     frameEl.style.setProperty('--cell', cell + 'px');
     boardEl.classList.add('no-anim');
     tiles.forEach((tile, i) => { if (tile) put(tile, i); });
+    for (const kind of Object.values(obs)) for (const [i, el] of kind) put(el, i);
     if (st) st.gems.forEach((g, i) => { if (g && els.has(g.id)) put(els.get(g.id), i); });
     void boardEl.offsetWidth;
     boardEl.classList.remove('no-anim');
@@ -201,6 +251,7 @@ function playLevel(ctx, n) {
     fxEl.replaceChildren();
     els.clear();
     tiles.length = 0;
+    for (const kind of Object.values(obs)) kind.clear();
     for (let i = 0; i < st.gems.length; i++) {
       if (!st.mask[i]) { tiles.push(null); continue; }
       const tile = h('div', { class: 'g-tile' + ((rowOf(i) + colOf(i)) % 2 ? ' alt' : '') });
@@ -209,6 +260,9 @@ function playLevel(ctx, n) {
       boardEl.append(tile);
     }
     st.gems.forEach((g, i) => { if (g) addGem(g, i); });
+    st.block.forEach((layers, i) => { if (layers) addOb('crate', i, layers); });
+    st.moss.forEach((on, i) => { if (on) addOb('moss', i); });
+    st.lock.forEach((on, i) => { if (on) addOb('chain', i); });
     layout();
   }
 
@@ -285,6 +339,22 @@ function playLevel(ctx, n) {
       burst(x.i, '#e4f5ff', 4);
       view.ice--;
     }
+    for (const x of step.locks) {
+      if (x.left === 0) dropOb('chain', x.i);
+      burst(x.i, '#dfe6f2', 6);
+    }
+    for (const x of step.blocks) {
+      const el = obs.crate.get(x.i);
+      if (el) view.crate -= Number(el.dataset.n) - x.left;
+      if (x.left === 0) dropOb('crate', x.i);
+      else if (el) { setOb(el, 'crate', x.left); shake(el); }
+      burst(x.i, '#e2ab68', 6);
+    }
+    for (const i of step.moss) {
+      dropOb('moss', i);
+      view.moss--;
+      burst(i, '#8fe36b', 6);
+    }
     for (const p of step.pops) {
       const el = fx('fx-pts', (colOf(p.i) + 0.5) * cell, (rowOf(p.i) + 0.5) * cell, 0, 0, 820);
       if (!el) continue;
@@ -309,7 +379,7 @@ function playLevel(ctx, n) {
     for (const m of step.moves) {
       const el = els.get(m.id);
       if (!el) continue;
-      el.style.transitionDuration = duration(rowOf(m.to) - rowOf(m.from));
+      el.style.transitionDuration = duration(Math.max(1, rowOf(m.to) - rowOf(m.from)));
       put(el, m.to);
     }
     // Az új kövek az oszlop teteje fölött sorakoznak fel, és onnan esnek a helyükre.
@@ -317,7 +387,7 @@ function playLevel(ctx, n) {
     for (const sp of step.spawns) {
       const el = gemEl(sp);
       els.set(sp.id, el);
-      const c = colOf(sp.to);
+      const c = sp.col === undefined ? colOf(sp.to) : sp.col;
       const from = topRow[c] - 1 - sp.n;
       el.classList.add('fresh');
       el.style.transitionDuration = '0ms';
@@ -342,11 +412,60 @@ function playLevel(ctx, n) {
     for (const g of step.gems) {
       const el = els.get(g.id);
       if (!el) continue;
-      if (el.dataset.c !== String(g.c) || el.dataset.k !== String(g.k)) dressGem(el, g);
+      if (el.dataset.c !== String(g.c) || el.dataset.k !== String(g.k)) dressGem(el, { ...g, t: st.gems[g.to] ? st.gems[g.to].t : undefined });
       el.style.transitionDuration = Math.round(420 * speed) + 'ms';
       put(el, g.to);
     }
     await pause(480);
+  }
+
+  // A leért kulcs kicsúszik a tábla alján.
+  async function showExit(step) {
+    for (const x of step.cells) {
+      const el = els.get(x.id);
+      if (!el) continue;
+      els.delete(x.id);
+      el.classList.add('out');
+      putAt(el, colOf(x.i), rowOf(x.i) + 0.9);
+      setTimeout(() => el.remove(), 420 * speed + 20);
+      burst(x.i, '#ffe08a', 8);
+      view.keys--;
+    }
+    view.score += step.gain;
+    feedback('star', settings, 2);
+    hud();
+    await pause(360);
+  }
+
+  // A moha benő egy szomszédos követ.
+  async function showSpread(step) {
+    const el = els.get(step.id);
+    if (el) {
+      els.delete(step.id);
+      el.classList.add('pop');
+      setTimeout(() => el.remove(), 250 * speed + 20);
+    }
+    const moss = addOb('moss', step.to);
+    moss.classList.add('grow');
+    setTimeout(() => moss.classList.remove('grow'), 420);
+    view.moss++;
+    hud();
+    await pause(300);
+  }
+
+  // Az időzített kövek eggyel kevesebbet mutatnak.
+  async function showTick(step) {
+    let low = false;
+    for (const x of step.cells) {
+      const el = els.get(x.id);
+      if (!el) continue;
+      setTimer(el, Math.max(x.t, 0.5));
+      const badge = el.querySelector('.g-timer');
+      if (badge) { badge.textContent = String(x.t); shake(badge); }
+      if (x.t <= 3) low = true;
+    }
+    if (low) feedback('no', settings);
+    await pause(low ? 260 : 120);
   }
 
   // A pálya végén a megmaradt lépésekből sorban villám lesz.
@@ -373,15 +492,19 @@ function playLevel(ctx, n) {
       else if (step.type === 'fall') await showFall(step);
       else if (step.type === 'shuffle') await showShuffle(step);
       else if (step.type === 'convert') await showConvert(step, my);
+      else if (step.type === 'exit') await showExit(step);
+      else if (step.type === 'spread') await showSpread(step);
+      else if (step.type === 'tick') await showTick(step);
     }
   }
 
   // ---------- Lépés ----------
 
   function select(i) {
-    if (selected >= 0 && st.gems[selected]) elAt(selected).classList.remove('sel');
-    selected = i;
-    if (i >= 0) elAt(i).classList.add('sel');
+    const old = selected >= 0 ? elAt(selected) : null;
+    if (old) old.classList.remove('sel');
+    selected = i >= 0 && elAt(i) ? i : -1;
+    if (selected >= 0) elAt(selected).classList.add('sel');
   }
 
   function clearHint() {
@@ -424,7 +547,14 @@ function playLevel(ctx, n) {
   }
 
   async function trySwap(a, b) {
-    if (busy || over) return;
+    if (busy || over || !st.gems[a] || !st.gems[b]) return;
+    if (st.lock[a] || st.lock[b]) {
+      // Láncolt követ nem lehet elmozdítani.
+      select(-1);
+      shake(obs.chain.get(st.lock[a] ? a : b));
+      feedback('no', settings);
+      return;
+    }
     const my = token;
     busy = true;
     select(-1);
@@ -462,6 +592,7 @@ function playLevel(ctx, n) {
     await run(steps, my);
     if (!alive(my)) return;
     if (ending) await finish(ending, my);
+    else { syncView(); hud(); }
     if (alive(my)) busy = false;
   }
 
@@ -512,8 +643,14 @@ function playLevel(ctx, n) {
   boardEl.addEventListener('pointerdown', (event) => {
     if (ptr || busy || over || event.button > 0) return;
     const i = cellAt(event.clientX, event.clientY);
-    if (i < 0) { select(-1); return; }
+    if (i < 0 || !st.gems[i]) { select(-1); return; }
     event.preventDefault();
+    if (st.lock[i]) {
+      if (selected >= 0) return void trySwap(selected, i);
+      shake(obs.chain.get(i));
+      feedback('no', settings);
+      return;
+    }
     clearHint();
     ptr = { id: event.pointerId, x: event.clientX, y: event.clientY, i };
     try { boardEl.setPointerCapture(event.pointerId); } catch { /* nem minden böngésző engedi */ }
@@ -566,6 +703,7 @@ function playLevel(ctx, n) {
       h('h2', null, t('{0}. pálya', n)),
       h('p', null, goalText(level)),
       h('div', { class: 'g-goals big' }, chips.chips),
+      level.hard ? h('p', { class: 'g-hard' }, 'Nehéz pálya') : null,
       h('p', { class: 'g-count' }, t('{0} lépésed van', level.moves)),
       level.tip ? h('p', { class: 'g-tip' }, level.tip) : null,
       h('div', { class: 'actions single' },
@@ -595,8 +733,9 @@ function playLevel(ctx, n) {
   function loseDialog() {
     const chips = goalChips(level);
     chips.update(view);
-    return dialog(t('Elfogytak a lépések'), (close) => [
-      h('h2', null, 'Elfogytak a lépések'),
+    const title = st.boom ? 'Lejárt egy időzített kő' : st.stuck ? 'Nincs több lehetséges lépés' : 'Elfogytak a lépések';
+    return dialog(t(title), (close) => [
+      h('h2', null, title),
       h('p', null, 'Ennyi hiányzott a célhoz:'),
       h('div', { class: 'g-goals big' }, chips.chips),
       h('div', { class: 'stack' },

@@ -458,3 +458,91 @@
   }
   .screen.gems.play .toolbar .btn { min-height: 40px; padding: 4px 6px; font-size: 0.88rem; }
 }
+
+/* ---------- Akadályok: láda, moha, lánc, időzített kő, kulcs ---------- */
+
+.g-ob {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: var(--cell);
+  height: var(--cell);
+  pointer-events: none;
+}
+.g-ob svg { position: absolute; inset: 3%; width: 94%; height: 94%; overflow: visible; }
+.g-ob.chain { z-index: 2; }
+.g-ob.chain svg { inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5)); }
+.g-ob.hit > svg, .g-timer.hit { animation: g-shake 300ms ease-in-out; }
+.g-ob.gone > svg { animation: g-pop 240ms ease-in forwards; }
+.g-ob.grow > svg { animation: g-born 380ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.g-ob.moss > svg { animation: g-breathe 3.2s ease-in-out infinite; }
+.g-ob.moss.grow > svg { animation: g-born 380ms cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.g-ob.moss.gone > svg { animation: g-pop 240ms ease-in forwards; }
+
+.g-timer {
+  position: absolute;
+  right: 2%;
+  bottom: 4%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 46%;
+  height: 46%;
+  padding: 0 3px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: #17123a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: calc(var(--cell, 40px) * 0.3);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.gem[data-hot] .g-timer { background: #e0283c; animation: g-beat 0.6s ease-in-out infinite; }
+.gem[data-hot] .g-timer.hit { animation: g-shake 300ms ease-in-out; }
+.gem.pop > .g-timer { opacity: 0; }
+.gem[data-k="5"] { z-index: 2; }
+.gem[data-k="5"] > .gbody { animation: g-bob 1.8s ease-in-out infinite; filter: drop-shadow(0 0 5px rgba(255, 214, 110, 0.75)); }
+.gem.out { opacity: 0; transition: transform 400ms ease-in, opacity 400ms ease-in !important; }
+
+.gicon .obody { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.g-node.hard.done { background: linear-gradient(160deg, rgba(255, 128, 150, 0.62), rgba(128, 30, 78, 0.72)); }
+.g-node.hard.locked { border-color: rgba(255, 120, 140, 0.35); }
+.g-node.hard::after {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff5c77;
+  box-shadow: 0 0 0 2px rgba(20, 10, 50, 0.6);
+}
+.g-hard {
+  display: inline-block;
+  margin: 0 auto 8px !important;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(255, 92, 119, 0.22);
+  border: 1px solid rgba(255, 92, 119, 0.6);
+  color: #ffb3c0 !important;
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+
+@keyframes g-shake {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  20% { transform: translateX(-7%) rotate(-5deg); }
+  45% { transform: translateX(6%) rotate(4deg); }
+  70% { transform: translateX(-4%) rotate(-2deg); }
+}
+@keyframes g-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+@keyframes g-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-5%) rotate(4deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .g-ob.moss > svg, .gem[data-k="5"] > .gbody { animation: none; }
+}
