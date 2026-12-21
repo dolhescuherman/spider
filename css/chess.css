@@ -1,0 +1,182 @@
+/* Sakk: tábla, bábuk, lépéslista. A sötét mezők színe az asztal színéhez igazodik. */
+
+html { --sq-light: #ebe2c9; --sq-dark: #6f9a72; }
+html[data-table="blue"] { --sq-dark: #6a8ab5; }
+html[data-table="red"]  { --sq-dark: #b3737c; }
+html[data-table="dark"] { --sq-dark: #7b808b; }
+
+.chess-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px;
+}
+
+.chess-status { color: var(--ink); font-weight: 600; }
+
+/* ---------- Tábla ---------- */
+
+.chess-board {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  width: 320px;
+  height: 320px;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.sq { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; }
+.sq.light { background: var(--sq-light); }
+.sq.dark { background: var(--sq-dark); }
+
+/* Jelölések: utolsó lépés, kijelölt bábu, sakkban álló király, tipp. */
+.sq.last::before, .sq.sel::before, .sq.check::before { content: ''; position: absolute; inset: 0; }
+.sq.last::before { background: rgba(242, 193, 78, 0.42); }
+.sq.sel::before { background: rgba(242, 193, 78, 0.75); }
+.sq.check::before { background: radial-gradient(circle, rgba(225, 45, 45, 0.9) 0%, rgba(225, 45, 45, 0) 72%); }
+.sq.glow { box-shadow: inset 0 0 0 4px var(--gold); }
+
+/* Lehetséges lépés: pötty az üres mezőn, gyűrű a leüthető bábu körül. */
+.sq.dot::after {
+  content: '';
+  position: absolute;
+  left: 35%;
+  top: 35%;
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.28);
+}
+.sq.ring::after {
+  content: '';
+  position: absolute;
+  inset: 5%;
+  border-radius: 50%;
+  border: 4px solid rgba(0, 0, 0, 0.32);
+  z-index: 3;
+}
+
+/* A mezők betűi és számai a tábla szélén. */
+.sq i {
+  display: none;
+  position: absolute;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+.sq .cf { right: 3px; bottom: 2px; }
+.sq .cr { left: 3px; top: 2px; }
+.sq.edge-b .cf, .sq.edge-l .cr { display: block; }
+.sq.light i { color: var(--sq-dark); }
+.sq.dark i { color: var(--sq-light); }
+
+/* ---------- Bábuk ---------- */
+
+.pc {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12.5%;
+  height: 12.5%;
+  z-index: 2;
+  transition: transform 0.2s ease;
+  pointer-events: none;
+  will-change: transform;
+}
+.pc svg { display: block; width: 100%; height: 100%; }
+.pc.moving { z-index: 5; }
+.pc.drag { z-index: 10; transition: none; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45)); }
+.chess-board.no-anim .pc { transition: none; }
+.chess-board[data-anim="fast"] .pc { transition-duration: 0.1s; }
+.chess-board[data-anim="off"] .pc { transition: none; }
+
+.pw .pf { fill: #fcf8ec; stroke: #25252a; stroke-width: 1.5; stroke-linejoin: round; }
+.pw .pl { fill: none; stroke: #25252a; stroke-width: 1.3; stroke-linecap: round; }
+.pw .pe { fill: #25252a; }
+.pb .pf { fill: #2b2c33; stroke: #0b0b0d; stroke-width: 1.5; stroke-linejoin: round; }
+.pb .pl { fill: none; stroke: #ece7d9; stroke-width: 1.3; stroke-linecap: round; }
+.pb .pe { fill: #ece7d9; }
+
+/* ---------- Lépéslista ---------- */
+
+.chess-moves {
+  flex: none;
+  align-self: center;
+  width: 100%;
+  max-width: 720px;
+  height: 34px;
+  padding: 7px 12px;
+  overflow-x: auto;
+  white-space: nowrap;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  scrollbar-width: none;
+}
+.chess-moves::-webkit-scrollbar { display: none; }
+.chess-moves i { font-style: normal; color: var(--ink-faint); margin-right: 4px; }
+.chess-moves b { font-weight: 600; margin-right: 8px; }
+
+/* Fektetett telefon: a tábla balra kerül teljes magasságban, minden más jobbra. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .screen.chess {
+    display: grid;
+    grid-template-columns: min(100dvh, 58vw) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .screen.chess .chess-area { grid-column: 1; grid-row: 1 / 4; }
+  .screen.chess .hud { grid-column: 2; grid-row: 1; flex-wrap: wrap; }
+  .screen.chess .chess-status { flex: 1 1 100%; padding: 0 8px 4px 44px; }
+  .screen.chess .chess-moves {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: stretch;
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    white-space: normal;
+    line-height: 1.7;
+  }
+  .screen.chess .toolbar {
+    grid-column: 2;
+    grid-row: 3;
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+    background: none;
+    border-top: 0;
+  }
+}
+
+/* ---------- Ablakok ---------- */
+
+.modal [hidden] { display: none; }
+.opt-box { display: grid; gap: 8px; margin: 14px 0 18px; }
+.opt-box .cap { font-size: 0.85rem; color: var(--ink-dim); }
+.opt-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.promo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.promo button {
+  aspect-ratio: 1;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sq-dark);
+  cursor: pointer;
+}
+.promo svg { display: block; width: 100%; height: 100%; }
+
+/* ---------- Főmenü ábra ---------- */
+
+.chess-art .a-light { fill: var(--sq-light); }
+.chess-art .a-dark { fill: var(--sq-dark); }

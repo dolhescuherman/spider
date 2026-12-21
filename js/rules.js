@@ -1,0 +1,266 @@
+// Szabályok képernyő: minden játék rövid leírása magyarul és angolul.
+// A két nyelv szövege itt egymás mellett áll (magyar, angol), hogy együtt lehessen javítani őket.
+
+import { h } from './dom.js';
+import { getLang, t } from './i18n.js';
+import { GAMES } from './store.js';
+import { GAME_INFO, LEVELS } from './catalog.js';
+import { page } from './screens.js';
+
+// A sakkban a fokozat a gép erejét jelenti.
+const CHESS_LEVELS = {
+  easy: ['egy lépésre lát előre, és gyakran téved', 'looks one move ahead and often slips'],
+  medium: ['néhány lépésre előre számol, ritkán hibázik', 'calculates a few moves ahead and rarely blunders'],
+  hard: ['lépésenként pár másodpercig gondolkodik, és mélyen számol', 'thinks for a couple of seconds per move and calculates deep'],
+};
+
+// Egy rész felépítése: ['h', cím], ['p', bekezdés], ['ul', [sorok]], ['levels'] = a fokozatok listája.
+const SECTIONS = [
+  {
+    id: 'basics',
+    title: ['Kezelés', 'How to play'],
+    blocks: [
+      ['ul', [
+        ['Koppints egy lapra: magától a legjobb helyre megy. Húzással te döntöd el, hova kerüljön.',
+          'Tap a card: it moves to the best place by itself. Drag it to choose the place yourself.'],
+        ['Visszavonás: az utolsó lépés visszalép, akár többször egymás után.',
+          'Undo: takes back the last move, as many times as you like.'],
+        ['Tipp: megmutat egy lehetséges lépést. Ha nem talál biztosan jót, azt is megmondja.',
+          'Hint: shows a possible move. If it finds no safe one, it says so.'],
+        ['Új játék: itt választható a nehézségi fokozat. A fokozat csak új partitól érvényes.',
+          'New game: this is where you pick the difficulty. It applies from the next game.'],
+        ['A félbehagyott parti megmarad: a főmenüben „Folytatás” jelzi.',
+          'An unfinished game is kept: the main menu marks it with “Continue”.'],
+        ['Ha egy megkezdett parti helyett újat kérsz, a régi vereségnek számít a statisztikában.',
+          'If you start a new game in place of one in progress, the old one counts as a loss in the statistics.'],
+        ['A telefont elfordítva az asztal magától átrendeződik.',
+          'Turn the phone and the table rearranges itself.'],
+      ]],
+    ],
+  },
+  {
+    id: 'klondike',
+    blocks: [
+      ['h', 'Cél', 'Goal'],
+      ['p', 'Mind az 52 lap kerüljön fel a négy alappaklira, színenként (pikk, kőr, káró, treff) az Ásztól a Királyig.',
+        'Move all 52 cards to the four foundations, one per suit, from Ace up to King.'],
+      ['h', 'Lépések', 'Moves'],
+      ['ul', [
+        ['Az oszlopokban lefelé építesz: a lapra eggyel kisebb, ellenkező színű (piros–fekete) lap tehető.',
+          'In the columns you build downwards: a card takes the next lower card of the opposite colour (red–black).'],
+        ['Egymásra épített lapok együtt is áthelyezhetők.',
+          'Cards built on each other can be moved together.'],
+        ['Üres oszlopba csak Király (vagy Királlyal kezdődő sor) kerülhet.',
+          'Only a King (or a run starting with a King) may go to an empty column.'],
+        ['A talonra koppintva új lapot húzol. Ha elfogyott, a kirakott lapok visszafordulnak.',
+          'Tap the stock to draw. When it runs out, the drawn cards turn back over.'],
+        ['Az alappakliról vissza is vehetsz lapot az oszlopokba.',
+          'You may take a card back from a foundation to the columns.'],
+        ['Ha a talon elfogyott és minden lap fel van fordítva, a játék magától befejezi a partit.',
+          'When the stock is gone and every card is face up, the game finishes by itself.'],
+      ]],
+      ['h', 'Fokozatok', 'Levels'],
+      ['levels'],
+      ['h', 'Pontok', 'Points'],
+      ['p', 'Alappaklira tett lap 10, talonból oszlopra tett lap 5, felfordított lap 5 pont. Alappakliról visszavett lap −15.',
+        'A card to a foundation 10, a card from the stock to a column 5, a card turned face up 5 points. A card taken back from a foundation −15.'],
+    ],
+  },
+  {
+    id: 'spider',
+    blocks: [
+      ['h', 'Cél', 'Goal'],
+      ['p', 'Két pakli, 104 lap, tíz oszlop. Rakj ki nyolc teljes sorozatot a Királytól az Ászig, egy színből. A kész sorozat magától lekerül az asztalról.',
+        'Two decks, 104 cards, ten columns. Build eight complete runs from King down to Ace in one suit. A finished run leaves the table by itself.'],
+      ['h', 'Lépések', 'Moves'],
+      ['ul', [
+        ['Bármelyik lapra tehető eggyel kisebb lap, a színétől függetlenül.',
+          'Any card takes the next lower card, whatever its suit.'],
+        ['Együtt mozgatni csak azonos színű, sorban csökkenő lapokat lehet.',
+          'Only cards of the same suit in descending order can be moved together.'],
+        ['Üres oszlopba bármelyik lap vagy sor kerülhet.',
+          'Any card or run may go to an empty column.'],
+        ['A talonra koppintva minden oszlop kap egy új lapot. Osztás előtt egyik oszlop sem lehet üres.',
+          'Tap the stock and every column gets a new card. No column may be empty before dealing.'],
+      ]],
+      ['h', 'Fokozatok', 'Levels'],
+      ['levels'],
+      ['h', 'Pontok', 'Points'],
+      ['p', 'A parti 500 pontról indul. Minden lépés −1, minden kész sorozat +100 pont.',
+        'The game starts at 500 points. Every move is −1, every finished run +100.'],
+    ],
+  },
+  {
+    id: 'freecell',
+    blocks: [
+      ['h', 'Cél', 'Goal'],
+      ['p', 'Minden lap látszik az elejétől. Mind az 52 lap kerüljön fel a négy alappaklira, színenként az Ásztól a Királyig.',
+        'Every card is visible from the start. Move all 52 cards to the four foundations, one per suit, from Ace up to King.'],
+      ['h', 'Lépések', 'Moves'],
+      ['ul', [
+        ['Az oszlopokban lefelé építesz, ellenkező színű (piros–fekete), eggyel kisebb lappal.',
+          'In the columns you build downwards with the next lower card of the opposite colour (red–black).'],
+        ['A szabad cellákban egy-egy lap parkolhat, bármeddig.',
+          'Each free cell can hold one card for as long as you like.'],
+        ['Több lapot akkor vihetsz egyszerre, ha van hozzá elég üres cella és üres oszlop. Minél több az üres hely, annál hosszabb sor mozdítható.',
+          'You can move several cards at once only if there are enough empty cells and empty columns. The more free space, the longer the run you can move.'],
+        ['Üres oszlopba bármelyik lap vagy sor kerülhet.',
+          'Any card or run may go to an empty column.'],
+        ['Amit már biztosan nem kell máshova tenni, az magától felmegy az alappaklira.',
+          'A card that is certainly not needed elsewhere goes to its foundation by itself.'],
+        ['A leosztások számozottak (1–32000): ugyanaz a szám mindig ugyanazt a leosztást adja. Az Új játék ablakban megadhatsz egy számot.',
+          'Deals are numbered (1–32000): the same number always gives the same deal. You can enter a number in the New game window.'],
+      ]],
+      ['h', 'Fokozatok', 'Levels'],
+      ['levels'],
+      ['h', 'Pontok', 'Points'],
+      ['p', 'Pontszám itt nincs: a rekord az idő és a lépésszám.',
+        'There is no score here: the records are time and number of moves.'],
+    ],
+  },
+  {
+    id: 'pyramid',
+    blocks: [
+      ['h', 'Cél', 'Goal'],
+      ['p', 'Huszonnyolc lap piramisban áll, a többi a talonban. Tüntesd el a piramis minden lapját.',
+        'Twenty-eight cards form a pyramid, the rest are in the stock. Remove every card of the pyramid.'],
+      ['h', 'Lépések', 'Moves'],
+      ['ul', [
+        ['Két lap együtt levehető, ha az összegük 13. Az Ász 1, a Bubi 11, a Dáma 12.',
+          'Two cards can be removed together if they add up to 13. Ace counts 1, Jack 11, Queen 12.'],
+        ['A Király (13) egyedül, egy koppintásra lemegy.',
+          'A King (13) goes alone, with a single tap.'],
+        ['Csak szabad lap vehető le: az, amit nem takar másik lap.',
+          'Only a free card can be removed: one that no other card covers.'],
+        ['Koppints az egyik, majd a másik lapra – vagy húzd az egyiket a párjára.',
+          'Tap one card, then the other – or drag one onto its pair.'],
+        ['A talonra koppintva új lap kerül mellé; a kirakott felső lap is párosítható.',
+          'Tap the stock to put a new card beside it; the top card there can be paired too.'],
+        ['Ha a talon elfogyott, a fokozattól függően még átforgatható.',
+          'When the stock runs out, it can be turned over again, depending on the level.'],
+      ]],
+      ['h', 'Fokozatok', 'Levels'],
+      ['levels'],
+      ['h', 'Pontok', 'Points'],
+      ['p', 'A piramisból levett lap 5 pont, a teljes piramis eltüntetése további 100.',
+        'A card removed from the pyramid is 5 points, clearing the whole pyramid another 100.'],
+    ],
+  },
+  {
+    id: 'tripeaks',
+    blocks: [
+      ['h', 'Cél', 'Goal'],
+      ['p', 'Három csúcs áll 28 lapból. Vedd le mindet a talon melletti kirakott lapra.',
+        'Three peaks are built from 28 cards. Move them all onto the card beside the stock.'],
+      ['h', 'Lépések', 'Moves'],
+      ['ul', [
+        ['Az a szabad lap vehető le, amelyik eggyel nagyobb vagy eggyel kisebb a kirakott lapnál. A szín nem számít.',
+          'You can take a free card that is one higher or one lower than the card beside the stock. Suit does not matter.'],
+        ['A levett lap lesz az új kirakott lap, így láncban lehet haladni.',
+          'The card you take becomes the new card to match, so you can go on in a chain.'],
+        ['Ha nincs levehető lap, koppints a talonra új lapért.',
+          'If nothing can be taken, tap the stock for a new card.'],
+        ['A parti elveszett, ha a talon elfogyott és nincs levehető lap.',
+          'The game is lost when the stock is empty and nothing can be taken.'],
+      ]],
+      ['h', 'Fokozatok', 'Levels'],
+      ['levels'],
+      ['h', 'Pontok', 'Points'],
+      ['p', 'Az egymás után, húzás nélkül levett lapok egyre többet érnek: 10, 20, 30… A talonból húzás újrakezdi a sort. Az utolsó lap levétele további 100 pont.',
+        'Cards taken in a row without drawing are worth more and more: 10, 20, 30… Drawing from the stock restarts the row. Taking the last card is another 100 points.'],
+    ],
+  },
+  {
+    id: 'chess',
+    blocks: [
+      ['h', 'Cél', 'Goal'],
+      ['p', 'Adj mattot: támadd meg az ellenfél királyát úgy, hogy ne tudjon elmenekülni.',
+        'Give checkmate: attack the opponent’s king so that it cannot escape.'],
+      ['h', 'Lépés a táblán', 'Moving on the board'],
+      ['ul', [
+        ['Koppints a bábura, aztán a célmezőre – vagy húzd oda.',
+          'Tap a piece, then the target square – or drag it there.'],
+        ['A pöttyök a lehetséges lépéseket mutatják, a gyűrű a leüthető bábut.',
+          'Dots show the possible moves, a ring marks a piece you can capture.'],
+        ['A sárga mezők az utolsó lépést jelzik, a piros folt a sakkban álló királyt.',
+          'Yellow squares mark the last move, a red glow the king in check.'],
+        ['Fordít: megfordítja a táblát. Tipp: megmutat egy jó lépést.',
+          'Flip: turns the board around. Hint: shows a good move.'],
+      ]],
+      ['h', 'A bábuk', 'The pieces'],
+      ['ul', [
+        ['Király: egy mezőt lép bármerre.', 'King: one square in any direction.'],
+        ['Vezér: egyenesen és átlósan, akármennyit.', 'Queen: straight and diagonally, any distance.'],
+        ['Bástya: egyenesen, akármennyit.', 'Rook: straight, any distance.'],
+        ['Futó: átlósan, akármennyit.', 'Bishop: diagonally, any distance.'],
+        ['Huszár: L alakban, és át tud ugrani más bábukat.', 'Knight: in an L shape, and it can jump over other pieces.'],
+        ['Gyalog: egyet előre (a kezdőhelyéről kettőt is), ütni átlósan előre üt.',
+          'Pawn: one square forward (two from its starting square), and it captures diagonally forward.'],
+      ]],
+      ['h', 'Különleges lépések', 'Special moves'],
+      ['ul', [
+        ['Sánc: lépj a királlyal két mezőt a bástya felé, a bástya magától átugrik. Csak akkor lehet, ha egyikük sem lépett még, nincs köztük bábu, és a király nem áll és nem halad át sakkon.',
+          'Castling: move the king two squares towards the rook and the rook jumps over by itself. Allowed only if neither has moved, nothing stands between them, and the king is not in check and does not pass through check.'],
+        ['Menet közbeni ütés: a kettőt lépő gyalogot a mellette álló gyalog úgy ütheti, mintha csak egyet lépett volna – de csak rögtön a következő lépésben.',
+          'En passant: a pawn that has just moved two squares can be captured by a pawn beside it as if it had moved one – but only on the very next move.'],
+        ['Átváltozás: a túlsó sorra érő gyalog helyére vezért, bástyát, futót vagy huszárt választasz.',
+          'Promotion: a pawn reaching the far row becomes a queen, rook, bishop or knight of your choice.'],
+      ]],
+      ['h', 'Döntetlen', 'Draw'],
+      ['p', 'Döntetlen a parti, ha patt van (nincs szabályos lépés, de sakk sincs), ha háromszor áll elő ugyanaz az állás, ha 50 lépés telik el ütés és gyaloglépés nélkül, vagy ha nem maradt elég bábu a matthoz.',
+        'The game is drawn on stalemate (no legal move, but no check either), when the same position occurs three times, when 50 moves pass without a capture or a pawn move, or when there are not enough pieces left to checkmate.'],
+      ['h', 'Gép ellen', 'Against the computer'],
+      ['levels'],
+      ['ul', [
+        ['Játszhatsz világossal, sötéttel vagy véletlen színnel; mindig világos kezd.',
+          'You can play White, Black or a random colour; White always moves first.'],
+        ['A Visszavonás a te lépésedet a gép válaszával együtt veszi vissza.',
+          'Undo takes back your move together with the computer’s reply.'],
+        ['A statisztika a gép elleni partikat számolja, fokozatonként. Ha hat lépés után új partit kezdesz, a mostani vereség.',
+          'The statistics count games against the computer, per level. If you start a new game after six moves, the current one is a loss.'],
+      ]],
+      ['h', 'Két játékos', 'Two players'],
+      ['p', 'Ketten játszotok egy telefonon, felváltva. Kérhető, hogy a tábla mindig a soron lévő felé forduljon. Ezek a partik nem számítanak a statisztikába.',
+        'Two of you play on one phone, taking turns. You can ask the board to turn towards the player to move. These games do not count in the statistics.'],
+    ],
+  },
+];
+
+const pick = (hu, en) => (getLang() === 'en' ? en : hu);
+
+function levelList(id) {
+  return h('ul', { class: 'levels' }, LEVELS.map(([level, name]) => {
+    const about = id === 'chess' ? pick(...CHESS_LEVELS[level]) : t(GAME_INFO[id].levels[level].about);
+    return h('li', null, h('b', null, name), ' – ', about);
+  }));
+}
+
+function block(id, [kind, a, b]) {
+  if (kind === 'h') return h('h3', null, pick(a, b));
+  if (kind === 'p') return h('p', null, pick(a, b));
+  if (kind === 'ul') return h('ul', null, a.map(([hu, en]) => h('li', null, pick(hu, en))));
+  return levelList(id);
+}
+
+function titleOf(section) {
+  if (section.title) return pick(...section.title);
+  return section.id === 'chess' ? t('Sakk') : t(GAME_INFO[section.id].name);
+}
+
+// A képernyő. `open` annak a játéknak a neve, amelyikből a játékos idejött: az a rész nyitva jelenik meg.
+export function rulesScreen(ctx, open) {
+  const known = open === 'chess' || GAMES.includes(open);
+  const parts = SECTIONS.map((section) => {
+    const el = h('details', { class: 'rule' },
+      h('summary', null, titleOf(section)),
+      h('div', { class: 'rule-body' }, section.blocks.map((b) => block(section.id, b))));
+    el.open = known ? section.id === open : section.id === 'basics';
+    return el;
+  });
+  const screen = page(ctx, 'Szabályok', parts);
+  if (known) {
+    const target = parts[SECTIONS.findIndex((x) => x.id === open)];
+    setTimeout(() => { if (screen.isConnected) target.scrollIntoView({ block: 'start' }); }, 0);
+  }
+  return screen;
+}

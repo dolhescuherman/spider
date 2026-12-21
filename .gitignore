@@ -1,0 +1,6 @@
+# Helyi eszközbeállítások, nem az app részei
+.claude/
+
+# Rendszerfájlok
+Thumbs.db
+.DS_Store

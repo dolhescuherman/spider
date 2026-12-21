@@ -1,0 +1,235 @@
+# Pasziánsz PWA – terv
+
+Állapot: 2026-12-21, az 1–9. mérföldkő kész és a gépen kipróbálva: app váza, közös kártyamotor, mind az öt pasziánsz (Klondike, Spider, FreeCell, Piramis, TriPeaks), nehézségi fokozatok, nyelvválasztó (magyar / angol) a sakk (gép ellen három szinten, vagy ketten egy telefonon) és a Szabályok képernyő. Következik: a 10. mérföldkő, a feltöltés a GitHubra és a kipróbálás a két telefonon. A GitHubra a legvégén töltjük fel, telefonon akkor próbáljuk ki.
+
+## 1. Cél
+
+Telepíthető webalkalmazás (PWA) saját használatra, Androidra és iPhone-ra, bolt nélkül.
+
+Cím: `https://dolhescuherman.github.io/spider/` (GitHub Pages, a GitHub saját címe).
+
+Öt játék: Klondike, Spider, FreeCell, Piramis, TriPeaks.
+
+Alapelv: önálló projekt, minden saját. Saját tároló, saját feltöltés, saját védelem; más projekt kódja, adata vagy belépése nem kerül bele.
+
+## 2. Technikai döntések
+
+| Kérdés | Döntés | Miért |
+|---|---|---|
+| Nyelv | sima HTML + CSS + JavaScript, keretrendszer nélkül | nincs fordítási lépés, nincs mit frissítgetni, kicsi és gyors |
+| Kártyák | CSS-sel és SVG-vel rajzolva, képfájlok nélkül | kicsi méret, minden kijelzőn éles |
+| Adattárolás | a telefon böngészőjében (localStorage) | nem kell szerver és bejelentkezés |
+| Offline | service worker gyorsítótárazza az egész appot | első megnyitás után net nélkül is megy |
+| Frissítés | verziószám a service workerben | feltöltés után a telefon magától frissít |
+| Útvonalak | minden hivatkozás relatív | az app a cím `/spider/` almappájából fut |
+| Tájolás | álló az alap, fekvő is működik | a Spider 10 oszlopa fekvőben kényelmesebb |
+| Felület nyelve | magyar és angol, a Beállításokban váltható | a szövegek a kódban magyarul állnak, az angol megfelelőjük egy szótárfájlban van |
+
+## 3. Fájlszerkezet
+
+```
+index.html              az egyetlen oldal
+manifest.webmanifest    név, ikon, színek a telepítéshez
+sw.js                   offline működés és frissítés
+css/style.css           menük, témák
+css/game.css            asztal, lapok
+js/app.js               képernyők közti váltás, főmenü
+js/store.js             mentés, beállítások, statisztika
+js/i18n.js              nyelvek: az angol szövegek szótára
+js/catalog.js           játékok listája, nehézségi fokozatok
+js/screens.js           főmenü, beállítások, statisztika
+js/play.js              játékképernyő
+js/rules.js             Szabályok képernyő (magyar és angol szöveg)
+js/cards.js             pakli, keverés, lap kirajzolása
+js/board.js             húzás ujjal, koppintás, animáció, visszavonás
+js/games/klondike.js
+js/games/spider.js
+js/games/freecell.js
+js/games/pyramid.js
+js/games/tripeaks.js
+css/chess.css           sakktábla, bábuk
+js/chess/engine.js      sakkszabályok: lépések, matt, döntetlen
+js/chess/ai.js          gépi ellenfél (saját kód)
+js/chess/worker.js      a gép külön szálon gondolkodik
+js/chess/pieces.js      a bábuk saját rajzai
+js/chess/screen.js      a sakk képernyője
+icons/                  192 és 512 px ikon, iPhone ikon
+```
+
+## 4. Képernyők
+
+1. **Főmenü** – az öt pasziánsz csempéje, elöl a kedvencek, a végén a Sakk; mindegyiken „Folytatás”, ha van félbehagyott parti.
+2. **Játékasztal** – felül a játék neve és a fokozat, idő, lépésszám, pontszám, és egy „?” gomb az adott játék szabályaihoz; alul Új játék (itt választható a fokozat is), Visszavonás, Tipp.
+3. **Beállítások** – lásd 6. pont.
+4. **Statisztika és rekordok** – játékonként és fokozatonként, a rekordok mellett a napjukkal.
+5. **Szabályok** – a főmenüből és a játékokból is nyílik: kezelés, az öt pasziánsz és a sakk rövid leírása (cél, lépések, fokozatok, pontok), magyarul és angolul.
+
+## 5. Játékok és változataik
+
+| Játék | Különlegesség | Nyerés |
+|---|---|---|
+| Klondike | talon, hét oszlop | mind a 4 szín felrakva Ásztól Királyig |
+| Spider | két pakli, tíz oszlop | 8 teljes sorozat Királytól Ászig |
+| FreeCell | számozott leosztás, újrajátszható | mind a 4 szín felrakva |
+| Piramis | koppintással vagy húzással párosítható | a piramis összes lapja leszedve (13-at adó párok) |
+| TriPeaks | egymás utáni lapok egyre többet érnek | mindhárom csúcs leszedve |
+
+Közös minden játékban:
+- lap mozgatása húzással **és** koppintással (a lap magától a jó helyre megy)
+- korlátlan visszavonás
+- tipp (megmutat egy lehetséges lépést)
+- automatikus befejezés, ha már csak felrakni kell
+- automatikus mentés minden lépés után
+- jelzés, ha nincs több lépés
+
+### Nehézségi fokozatok
+
+Minden játékban három fokozat választható. A fokozat a játék indításakor és a beállításokban is átállítható; a statisztika és a rekordok fokozatonként külön számolódnak, hogy a könnyű és a nehéz partik ne keveredjenek.
+
+| Játék | Könnyű | Közepes | Nehéz |
+|---|---|---|---|
+| Klondike | 1 lapos húzás | 3 lapos húzás | 3 lapos húzás, a talon csak 3-szor megy végig |
+| Spider | 1 szín | 2 szín | 4 szín |
+| FreeCell | 4 szabad cella | 3 szabad cella | 2 szabad cella |
+| Piramis | a talon 3-szor megy végig | 2-szer | 1-szer |
+| TriPeaks | az Ász és a Király szomszédok | nem szomszédok | nem szomszédok, és a talon 5 lappal rövidebb |
+
+### Sakk (bővítés az öt pasziánsz után)
+
+A főmenü kap egy külön „Sakk” csempét; az app ugyanaz marad (egy telepítés, egy cím, ugyanazok a beállítások).
+
+Mit tud:
+- **Ember a gép ellen**, három erősségi szinttel (Könnyű, Közepes, Nehéz), világossal vagy sötéttel.
+- **Két játékos egy telefonon**: felváltva lépnek, a tábla kérésre megfordul a soron lévő felé.
+- **Teljes szabályok:** sáncolás, menet közbeni ütés (en passant), gyalogátváltozás választással, sakk, matt, patt, döntetlen (háromszori ismétlés, 50 lépés, kevés bábu).
+- **Lépés:** koppintás a bábura, majd a célmezőre (a szabályos lépések megjelölve), vagy húzással.
+- Visszavonás, tipp, az utolsó lépés kiemelése, lépéslista, feladás, automatikus mentés.
+- Statisztika szintenként: győzelem, döntetlen, vereség.
+
+Hogyan készül:
+- A gépi ellenfél **saját kód** (lépéskeresés előre számolással és állásértékeléssel), külső sakkmotor nélkül, hogy a „minden saját, külső kód nélkül” szabály megmaradjon.
+- A gép a háttérben gondolkodik (Web Worker), így a felület közben nem akad; lépésenként legfeljebb pár másodperc.
+- A bábuk saját rajzolt ábrák (SVG), a tábla színe az asztal színéhez igazodik.
+- Minden a telefonon fut, net nélkül is.
+
+Amire számítani lehet: a Nehéz szint egy jó klubjátékos szintjét célozza, nem versenymotor erejű. Kezdő és hobbijátékos ellen bőven elég.
+
+Ami nem lesz benne: játék másik telefon ellen (ahhoz szerver kellene), sakkóra és feladványok az első változatban nincsenek.
+
+## 6. Beállítások
+
+- játékos neve
+- nyelv: magyar vagy angol (az egész app átvált, a telefon nyelvétől függetlenül)
+- kedvenc játékok megjelölése
+- asztal színe (zöld, kék, bordó, sötét)
+- kártyahátlap (4 féle)
+- lapméret / nagy számok a jobb olvashatóságért
+- balkezes elrendezés (a talon a másik oldalra kerül)
+- animáció sebessége, hang be/ki, rezgés be/ki (rezgés csak Androidon)
+- időmérő és pontszám mutatása
+- nehézségi fokozat játékonként (Könnyű, Közepes, Nehéz)
+- adatok mentése fájlba és visszatöltése
+- statisztika törlése
+
+## 7. Tárolt adatok (csak a telefonon)
+
+- beállítások és név
+- kedvencek: megjelölt kedvenc játékok (a főmenüben elöl jelennek meg), és a legutóbb játszott játék
+- játékonként egy félbehagyott parti teljes állása
+- pontok: az aktuális parti pontszáma, és játékonként a legjobb pontszám
+- rekordok játékonként: legjobb idő, legkevesebb lépés, leghosszabb nyerő sorozat (dátummal)
+- statisztika játékonként: játszott és nyert partik, nyerési arány, jelenlegi sorozat
+
+A szerver csak a játék fájljait adja ki, az adatok a telefonon keletkeznek és ott is maradnak.
+
+Meddig marad meg: nincs lejárat. Az adatok addig élnek, amíg az app telepítve van; az app tartós tárolást kér a telefontól, hogy helyhiány esetén se törlődjenek. Elvesznek, ha az appot eltávolítják, ha törlik a böngésző/webhely adatait, vagy gyári visszaállításnál. Az app frissítése nem érinti őket.
+
+Az adatok a címhez kötődnek: ha a cím megváltozna, a telefon új appnak látná, üres adatokkal. Ezért a cím végleges.
+
+Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egymásét. Közös ranglista nincs (ahhoz szerver kellene).
+
+## 8. Mérföldkövek
+
+| # | Mit | Mikor kész |
+|---|---|---|
+| 1 | App váza: főmenü, kinézet, telepíthetőség, offline | a főmenü megnyílik a gépen, és a böngésző telepíthetőnek látja |
+| 2 | Közös motor: lapok, húzás, visszavonás, mentés | egy próbaasztalon lapot lehet húzni és visszavonni |
+| 3 | **Klondike** | végigjátszható, menthető, nyerés után statisztika íródik |
+| 4 | Spider és FreeCell | mindkettő végigjátszható |
+| 5 | Piramis és TriPeaks | mindkettő végigjátszható |
+| 6 | Nehézségi fokozatok mind az öt pasziánszban, nyelvválasztó (magyar / angol) | fokozat választható, a statisztika fokozatonként külön számol; minden képernyő angolul is megjelenik |
+| 7 | Beállítások, statisztika, szabályok véglegesítése — **kész** | minden beállítás hat, minden képernyő kész |
+| 8 | Sakk: tábla, szabályok, két játékos egy telefonon — **kész** | egy teljes parti szabályosan végigjátszható, mattal és döntetlennel |
+| 9 | Sakk: gépi ellenfél három szinttel — **kész** | a gép mindhárom szinten szabályosan és pár másodpercen belül lép |
+| 10 | Feltöltés a GitHubra (csak itt, a végén), telepítés a két telefonra, lapméret és húzás kipróbálása | mindkét telefonon ikonról indul és net nélkül is megy |
+
+## 9. Kipróbálás
+
+- A gépen: a mappából egy kis helyi kiszolgálóval, böngészőben, telefonméretű ablakban.
+- Telefonon: a GitHub Pages címéről, mert a telepítéshez HTTPS kell.
+- Minden játéknál: végigjátszás, visszavonás, mentés és folytatás, nyerés, elakadás jelzése; álló és fekvő nézetben.
+
+## 10. Biztonság és hozzáférés
+
+Az app csak statikus fájlokból áll: nincs szerveroldali program, nincs adatbázis, nincs bejelentkezés. Emiatt a szokásos támadások (jelszólopás, adatbázis-feltörés, kártékony fájl feltöltése) itt nem értelmezhetők, és nincs honnan adatot ellopni.
+
+| Ki | Mihez fér hozzá | Mit lát |
+|---|---|---|
+| Bárki, aki ismeri a címet | megnyithatja és játszhat vele | csak magát a játékot; mások nevét, állását, pontjait nem |
+| Bárki a GitHubon | a tároló olvasása (ingyenes fiókkal a tároló nyilvános) | a játék kódját; titok és személyes adat nincs benne |
+| A játékos a saját telefonján | a saját adataihoz | név, beállítások, mentett parti, pontok, rekordok |
+| A GitHub-fiók tulajdonosa | a tároló írása | ő tudja cserélni az appot |
+
+- **Nincs admin felület**, mert nincs mit adminisztrálni. Az appot az tudja módosítani, aki a GitHub-fiókba be tud lépni: ezt kell erős jelszóval és kétlépcsős azonosítással védeni.
+- **A tárolóba nem kerül:** jelszó, kulcs, belépési adat, személyes adat, más projekt kódja vagy adata.
+- HTTPS-t a GitHub Pages ad, kötelezően.
+- Nincs külső szolgáltatás: se hirdetés, se követőkód, se külső betűtípus. Az app semmit nem küld el sehova.
+- Szigorú tartalombiztonsági szabály (CSP) az oldalban, hogy csak a saját fájljai futhassanak.
+- A keresők elől rejtve (`noindex`).
+
+## 11. Változások kijuttatása
+
+1. A módosítás a gépen, ebben a mappában készül el, és itt ki is próbáljuk.
+2. A `sw.js`-ben eggyel nő a verziószám.
+3. A változás mentésre kerül (git), és felmegy a GitHub-tárolóba.
+4. A GitHub Pages pár perc alatt kiteszi az új változatot a címre.
+5. A telefon a következő megnyitáskor, ha van net, észreveszi az új verziót, a háttérben letölti, és megjelenik egy „Új verzió – Frissítés” gomb.
+6. A mentett parti, a beállítások, a pontok és a rekordok frissítéskor megmaradnak.
+
+Net nélkül a telefon a régi verzióval megy tovább, amíg újra nem lesz kapcsolat. Minden változás visszakereshető és visszavonható a tároló előzményeiből.
+
+## 12. Üzemeltetés és egyéb kérdések
+
+| Kérdés | Válasz |
+|---|---|
+| Mibe kerül? | Semmibe. A GitHub Pages ingyenes, nincs előfizetés, nincs fejlesztői fiók, saját tárhely sem kell. |
+| Kell karbantartani? | Nem. Nincs szerverprogram, amit frissíteni kellene, és nincs külső függőség, ami elavulhat. |
+| Mi van, ha a GitHub nem érhető el? | A már telepített app a telefonokon tovább működik, csak frissíteni és újonnan telepíteni nem lehet. |
+| Mi van telefoncserénél? | Az adatok a régi telefonon maradnak; a „Mentés fájlba” és „Visszatöltés” viszi át őket. |
+| Milyen telefonokon megy? | Android: Chrome. iPhone: Safari, iOS 16.4 vagy újabb. Táblagépen és számítógépen is működik. |
+| iPhone-on mire kell figyelni? | Mindig a Főképernyő ikonjáról indítsd: a Safariban megnyitott változat külön adatokat lát. |
+| Személyes adat, GDPR? | Az app nem gyűjt és nem továbbít semmit, a név is csak a telefonon van. Nincs süti, nincs hozzájárulás-kérés. |
+| Szerzői jog? | Minden grafika és hang saját készítésű, külső kép, betűtípus vagy kód nélkül. |
+| Hibák kezelése? | Ha egy mentett parti sérült, az app új játékot indít, a statisztika megmarad. |
+| Korlátok | iPhone-on nincs rezgés. Értesítés, ranglista és több eszköz közti szinkron nincs, ezekhez szerver kellene. |
+
+## 13. Döntések
+
+| Dátum | Döntés |
+|---|---|
+| 2026-12-21 | PWA lesz, nem bolti app. |
+| 2026-12-21 | Öt játék: Klondike, Spider, FreeCell, Piramis, TriPeaks, beállításokkal. |
+| 2026-12-21 | Sima HTML + CSS + JavaScript, keretrendszer nélkül. |
+| 2026-12-21 | Az adatok a telefonon maradnak, közös ranglista nincs. |
+| 2026-12-21 | A cím a GitHub saját címe (GitHub Pages), saját tárhely nem kell. |
+| 2026-12-21 | Önálló projekt: más projekt adata nem kerül bele. |
+| 2026-12-21 | A GitHubra a legvégén töltjük fel, közbenső feltöltés nincs. |
+| 2026-12-21 | Minden játékban lesznek nehézségi fokozatok. |
+| 2026-12-21 | A felület sakkal bővül (gép ellen és két játékos egy telefonon). |
+| 2026-12-21 | A Beállításokban nyelvválasztó van: az app angolul is elérhető. |
+
+## 14. Nyitott kérdés
+
+- Több játékos egy telefonon: a terv egy névvel számol eszközönként. Ha váltani kell játékosok között, azt külön be kell tervezni.
+- Az app neve: most „Pasziánsz”. A sakkal együtt maradjon ez, vagy legyen általánosabb (pl. „Játékok”)? A cím (`…/spider/`) ettől függetlenül marad.
+- Sakk: a fenti lista (5. pont) az első változat. Ha kell sakkóra vagy más, azt az építés előtt érdemes jelezni.

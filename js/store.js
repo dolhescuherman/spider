@@ -1,0 +1,296 @@
+// Adattárolás. Minden a telefonon marad (localStorage), az app semmit nem küld el.
+
+const KEY = 'pasziansz.v1';
+
+export const GAMES = ['klondike', 'spider', 'freecell', 'pyramid', 'tripeaks'];
+export const LEVEL_IDS = ['easy', 'medium', 'hard'];
+
+function defaults() {
+  return {
+    v: 1,
+    settings: {
+      name: '',
+      lang: 'hu',         // hu | en
+      table: 'green',     // green | blue | red | dark
+      back: 'blue',       // blue | red | green | gold
+      bigCards: false,
+      leftHanded: false,
+      anim: 'normal',     // off | fast | normal
+      sound: true,
+      vibrate: true,
+      showTimer: true,
+      showScore: true,
+      // Játékonként a választott nehézségi fokozat: easy | medium | hard
+      games: {
+        klondike: { level: 'easy' },
+        spider: { level: 'easy' },
+        freecell: { level: 'easy' },
+        pyramid: { level: 'easy' },
+        tripeaks: { level: 'easy' },
+      },
+    },
+    favorites: [],
+    lastGame: null,
+    hints: {},
+    saves: {},
+    stats: {},
+    // Sakk: a legutóbbi választások, a félbehagyott parti, és szintenként a győzelem / döntetlen / vereség.
+    chess: {
+      opts: { mode: 'ai', level: 'easy', color: 'w', autoFlip: false },
+      save: null,
+      stats: {},
+    },
+  };
+}
+
+export function emptyChessStats() {
+  return { won: 0, drawn: 0, lost: 0 };
+}
+
+export function emptyStats() {
+  return {
+    played: 0, won: 0,
+    streak: 0, bestStreak: 0,
+    bestTime: null, bestTimeDate: null,
+    bestMoves: null, bestMovesDate: null,
+    bestScore: null, bestScoreDate: null,
+  };
+}
+
+function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
+
+// A betöltött adatot ráolvasztja az alapértékekre, így egy régebbi mentésből hiányzó mező sem okoz hibát.
+function merge(base, extra) {
+  if (!isObj(extra)) return base;
+  for (const k of Object.keys(extra)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    if (isObj(base[k]) && isObj(extra[k])) merge(base[k], extra[k]);
+    else if (extra[k] !== undefined) base[k] = extra[k];
+  }
+  return base;
+}
+
+function clean(data) {
+  const d = merge(defaults(), data);
+  d.v = 1;
+  d.favorites = Array.isArray(d.favorites) ? d.favorites.filter((g) => GAMES.includes(g)) : [];
+  if (!GAMES.includes(d.lastGame)) d.lastGame = null;
+  d.settings.name = String(d.settings.name || '').slice(0, 24);
+  d.settings.lang = d.settings.lang === 'en' ? 'en' : 'hu';
+  for (const g of GAMES) {
+    const level = d.settings.games[g] && d.settings.games[g].level;
+    d.settings.games[g] = { level: LEVEL_IDS.includes(level) ? level : 'easy' };
+  }
+  // A statisztika játékonként és fokozatonként külön van. A fokozatok előtti (régi) adat a Könnyűhöz kerül.
+  for (const g of Object.keys(d.stats)) {
+    if (!GAMES.includes(g) || !isObj(d.stats[g])) { delete d.stats[g]; continue; }
+    const old = d.stats[g];
+    const byLevel = typeof old.played === 'number' ? { easy: old } : old;
+    d.stats[g] = {};
+    for (const level of LEVEL_IDS) {
+      if (isObj(byLevel[level])) d.stats[g][level] = merge(emptyStats(), byLevel[level]);
+    }
+  }
+  for (const g of Object.keys(d.saves)) if (!GAMES.includes(g)) delete d.saves[g];
+
+  const c = isObj(d.chess) ? d.chess : {};
+  const o = isObj(c.opts) ? c.opts : {};
+  const chessStats = {};
+  for (const level of LEVEL_IDS) {
+    const x = isObj(c.stats) && isObj(c.stats[level]) ? c.stats[level] : null;
+    if (x) chessStats[level] = { won: Number(x.won) || 0, drawn: Number(x.drawn) || 0, lost: Number(x.lost) || 0 };
+  }
+  d.chess = {
+    opts: {
+      mode: o.mode === 'two' ? 'two' : 'ai',
+      level: LEVEL_IDS.includes(o.level) ? o.level : 'easy',
+      color: ['w', 'b', 'random'].includes(o.color) ? o.color : 'w',
+      autoFlip: Boolean(o.autoFlip),
+    },
+    save: isObj(c.save) && Array.isArray(c.save.moves) ? c.save : null,
+    stats: chessStats,
+  };
+  return d;
+}
+
+let state = defaults();
+let storageOk = true;
+const listeners = new Set();
+
+export function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    state = raw ? clean(JSON.parse(raw)) : defaults();
+  } catch {
+    state = defaults();
+  }
+  return state;
+}
+
+function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    storageOk = true;
+  } catch {
+    storageOk = false;
+  }
+  for (const fn of listeners) fn(state);
+}
+
+// Ha az app két lapon is nyitva van, a másik lap mentését átvesszük, hogy ne írják felül egymást.
+window.addEventListener('storage', (event) => {
+  if (event.key !== KEY || !event.newValue) return;
+  try { state = clean(JSON.parse(event.newValue)); } catch { return; }
+  for (const fn of listeners) fn(state);
+});
+
+export function get() { return state; }
+export function canStore() { return storageOk; }
+export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
+
+// ---------- Beállítások ----------
+
+export function setSetting(key, value) {
+  state.settings[key] = value;
+  persist();
+}
+
+export function gameLevel(game) {
+  const level = state.settings.games[game] && state.settings.games[game].level;
+  return LEVEL_IDS.includes(level) ? level : 'easy';
+}
+
+export function setGameLevel(game, level) {
+  if (!LEVEL_IDS.includes(level)) return;
+  state.settings.games[game] = { level };
+  persist();
+}
+
+export function dismissHint(id) {
+  state.hints[id] = true;
+  persist();
+}
+
+// ---------- Kedvencek ----------
+
+export function isFavorite(game) { return state.favorites.includes(game); }
+
+export function toggleFavorite(game) {
+  state.favorites = isFavorite(game)
+    ? state.favorites.filter((g) => g !== game)
+    : [...state.favorites, game];
+  persist();
+}
+
+// ---------- Félbehagyott partik ----------
+
+export function getSave(game) { return state.saves[game] || null; }
+
+export function putSave(game, data) {
+  state.saves[game] = data;
+  state.lastGame = game;
+  persist();
+}
+
+export function clearSave(game) {
+  delete state.saves[game];
+  persist();
+}
+
+// ---------- Pontok, rekordok, statisztika ----------
+
+export function statsFor(game, level) {
+  return (state.stats[game] && state.stats[game][level]) || emptyStats();
+}
+
+function today() { return new Date().toISOString().slice(0, 10); }
+
+// Egy befejezett parti rögzítése a saját fokozatán. Visszaadja, mely rekordok dőltek meg.
+export function recordResult(game, level, { won, time, moves, score }) {
+  if (!LEVEL_IDS.includes(level)) level = 'easy';
+  const s = { ...statsFor(game, level) };
+  const records = [];
+  s.played += 1;
+  if (won) {
+    s.won += 1;
+    s.streak += 1;
+    if (s.streak > s.bestStreak) s.bestStreak = s.streak;
+    if (Number.isFinite(time) && (s.bestTime === null || time < s.bestTime)) {
+      s.bestTime = time; s.bestTimeDate = today(); records.push('time');
+    }
+    if (Number.isFinite(moves) && (s.bestMoves === null || moves < s.bestMoves)) {
+      s.bestMoves = moves; s.bestMovesDate = today(); records.push('moves');
+    }
+  } else {
+    s.streak = 0;
+  }
+  if (Number.isFinite(score) && (s.bestScore === null || score > s.bestScore)) {
+    s.bestScore = score; s.bestScoreDate = today(); records.push('score');
+  }
+  state.stats[game] = { ...state.stats[game], [level]: s };
+  persist();
+  return records;
+}
+
+export function resetStats() {
+  state.stats = {};
+  state.chess.stats = {};
+  persist();
+}
+
+// ---------- Sakk ----------
+
+export function chessOpts() { return state.chess.opts; }
+
+export function setChessOpts(opts) {
+  state.chess.opts = { ...state.chess.opts, ...opts };
+  persist();
+}
+
+export function getChessSave() { return state.chess.save; }
+
+export function putChessSave(data) {
+  state.chess.save = data;
+  persist();
+}
+
+export function clearChessSave() {
+  if (!state.chess.save) return;
+  state.chess.save = null;
+  persist();
+}
+
+export function chessStats(level) { return state.chess.stats[level] || emptyChessStats(); }
+
+// outcome: won | drawn | lost (a játékos szemszögéből, csak gép elleni partinál)
+export function recordChess(level, outcome) {
+  if (!LEVEL_IDS.includes(level) || !['won', 'drawn', 'lost'].includes(outcome)) return;
+  const s = { ...chessStats(level) };
+  s[outcome] += 1;
+  state.chess.stats = { ...state.chess.stats, [level]: s };
+  persist();
+}
+
+// ---------- Mentés fájlba és visszatöltés ----------
+
+export function exportData() {
+  return JSON.stringify({ app: 'pasziansz', exported: new Date().toISOString(), data: state }, null, 2);
+}
+
+export function importData(text) {
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { throw new Error('Ez nem érvényes mentésfájl.'); }
+  if (!isObj(parsed) || parsed.app !== 'pasziansz' || !isObj(parsed.data)) {
+    throw new Error('Ez a fájl nem ebből az alkalmazásból származik.');
+  }
+  state = clean(parsed.data);
+  persist();
+}
+
+// Megkéri a telefont, hogy helyhiány esetén se törölje az adatokat.
+export async function requestPersistence() {
+  try {
+    if (navigator.storage && navigator.storage.persist) return await navigator.storage.persist();
+  } catch { /* nem támogatott, nem baj */ }
+  return false;
+}

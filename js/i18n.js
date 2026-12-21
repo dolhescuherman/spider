@@ -1,0 +1,219 @@
+// Nyelvek. Az app szövegei a kódban magyarul állnak; angol nyelvnél ez a szótár adja a megfelelőjüket.
+// A dom.js minden kiírt szöveget átenged a t() függvényen, így a legtöbb helyen nem kell külön hívni.
+// Ami nincs a szótárban, az magyarul marad (így egy kimaradt sor sosem okoz hibát).
+
+export const LANGUAGES = [['hu', 'Magyar'], ['en', 'English']];
+
+const EN = {
+  // Főmenü
+  'Pasziánsz': 'Solitaire',
+  'Melyik legyen?': 'Which one shall it be?',
+  'Szia, {0}! Melyik legyen?': 'Hi, {0}! Which one shall it be?',
+  'Folytatás': 'Continue',
+  'Statisztika': 'Statistics',
+  'Beállítások': 'Settings',
+  'Verzió {0}': 'Version {0}',
+  '{0} kivétele a kedvencek közül': 'Remove {0} from favourites',
+  '{0} a kedvencek közé': 'Add {0} to favourites',
+  'Telepítsd a telefonodra': 'Install it on your phone',
+  ' – saját ikont kap, és internet nélkül is működik.': ' – it gets its own icon and works without internet.',
+  'Telepítés': 'Install',
+  'Telepítés iPhone-ra: ': 'Install on iPhone: ',
+  'koppints alul a Megosztás gombra, majd válaszd a „Főképernyőhöz adás” pontot. Utána mindig az ikonról indítsd.':
+    'tap the Share button at the bottom, then choose “Add to Home Screen”. After that, always start it from the icon.',
+  'Értem': 'Got it',
+  'Vissza': 'Back',
+  'Főmenü': 'Main menu',
+
+  // Játékok
+  'Piramis': 'Pyramid',
+  'A klasszikus pasziánsz': 'The classic solitaire',
+  'Két pakli, nyolc sorozat': 'Two decks, eight runs',
+  'Minden lap látszik': 'Every card is visible',
+  'Párok, amik 13-at adnak': 'Pairs that add up to 13',
+  'Három csúcs, gyors parti': 'Three peaks, a quick game',
+
+  // Nehézségi fokozatok
+  'Nehézségi fokozat': 'Difficulty',
+  'Könnyű': 'Easy',
+  'Közepes': 'Medium',
+  'Nehéz': 'Hard',
+  '{0} fokozat': '{0} level',
+  '1 lapos húzás': 'Draw 1 card',
+  '3 lapos húzás': 'Draw 3 cards',
+  '3 lapos húzás, a talon csak 3-szor megy végig': 'Draw 3 cards, only 3 passes through the stock',
+  '1 szín': '1 suit',
+  '2 szín': '2 suits',
+  '4 szín': '4 suits',
+  '4 szabad cella': '4 free cells',
+  '3 szabad cella': '3 free cells',
+  '2 szabad cella': '2 free cells',
+  'a talon 3-szor megy végig': '3 passes through the stock',
+  'a talon 2-szer megy végig': '2 passes through the stock',
+  'a talon 1-szer megy végig': '1 pass through the stock',
+  'az Ász és a Király szomszédok': 'Ace and King are neighbours',
+  'az Ász és a Király nem szomszédok': 'Ace and King are not neighbours',
+  'nem szomszédok, és a talon 5 lappal rövidebb': 'not neighbours, and the stock is 5 cards shorter',
+
+  // Játék közben
+  'Új játék': 'New game',
+  'Visszavonás': 'Undo',
+  'Tipp': 'Hint',
+  ' lépés': ' moves',
+  ' pont': ' pts',
+  'A mostani parti vereségnek számít a statisztikában.': 'The current game will count as a loss in the statistics.',
+  'Új leosztás': 'New deal',
+  'Ugyanez a leosztás újra': 'Same deal again',
+  'Leosztás száma': 'Deal number',
+  'Ez a szám': 'This number',
+  'Mégse': 'Cancel',
+  'Rendben': 'OK',
+  'Úgy tűnik, nincs több lépés.': 'It looks like there are no more moves.',
+  'Most nem találok biztosan jó lépést.': 'I cannot find a sure move right now.',
+  'Osztás előtt minden oszlopban kell lennie lapnak.': 'Every column needs a card before dealing.',
+  'Nincs több átforgatás.': 'No more passes through the stock.',
+  'A talon többször nem forgatható át.': 'The stock cannot be turned over again.',
+
+  // Parti vége
+  'Nyertél': 'You won',
+  'Nyertél!': 'You won!',
+  'idő': 'time',
+  'lépés': 'moves',
+  'pont': 'points',
+  'Új rekord: {0}': 'New record: {0}',
+  'legjobb idő': 'best time',
+  'legkevesebb lépés': 'fewest moves',
+  'legjobb pontszám': 'best score',
+
+  // Beállítások
+  'Nyelv': 'Language',
+  'Játékos': 'Player',
+  'Név': 'Name',
+  'Csak ezen a telefonon látszik': 'Shown only on this phone',
+  'Neved': 'Your name',
+  'Játékos neve': 'Player name',
+  'Megjelenés': 'Appearance',
+  'Asztal színe': 'Table colour',
+  'Zöld': 'Green',
+  'Kék': 'Blue',
+  'Bordó': 'Burgundy',
+  'Sötét': 'Dark',
+  'Kártyahátlap': 'Card back',
+  'Piros': 'Red',
+  'Arany': 'Gold',
+  'Nagy számok a lapokon': 'Large numbers on the cards',
+  'Könnyebben olvasható': 'Easier to read',
+  'Balkezes elrendezés': 'Left-handed layout',
+  'A talon a másik oldalra kerül': 'The stock moves to the other side',
+  'Animáció': 'Animation',
+  'Ki': 'Off',
+  'Gyors': 'Fast',
+  'Normál': 'Normal',
+  'Játék közben': 'During play',
+  'Hang': 'Sound',
+  'Rezgés': 'Vibration',
+  'iPhone-on nem működik': 'Does not work on iPhone',
+  'Időmérő': 'Timer',
+  'Pontszám': 'Score',
+  'Adatok': 'Data',
+  'Mentés és visszatöltés': 'Backup and restore',
+  'Telefoncseréhez, vagy biztonsági másolatnak': 'For a new phone, or as a backup',
+  'Adatok mentése fájlba': 'Save data to a file',
+  'Visszatöltés fájlból': 'Restore from a file',
+  'Pontok, rekordok, sorozatok': 'Scores, records, streaks',
+  'Statisztika törlése': 'Clear statistics',
+  'Pasziánsz {0} · minden adat a telefonon marad': 'Solitaire {0} · all data stays on the phone',
+  'Pasziánsz mentés': 'Solitaire backup',
+  'Visszatöltöd a mentést?': 'Restore the backup?',
+  'A telefonon lévő pontok, rekordok és beállítások helyére a fájlban lévők kerülnek.':
+    'The scores, records and settings in the file will replace the ones on this phone.',
+  'Visszatöltés': 'Restore',
+  'Kész': 'Done',
+  'A mentés visszatöltve.': 'The backup has been restored.',
+  'Nem sikerült': 'That did not work',
+  'Ez nem érvényes mentésfájl.': 'This is not a valid backup file.',
+  'Ez a fájl nem ebből az alkalmazásból származik.': 'This file does not come from this app.',
+  'Törlöd a statisztikát?': 'Clear the statistics?',
+  'Minden játék pontja, rekordja és sorozata nullázódik. Ezt nem lehet visszavonni.':
+    'The scores, records and streaks of every game are reset. This cannot be undone.',
+  'Törlés': 'Clear',
+
+  // Statisztika
+  'Játszott': 'Played',
+  'Nyert': 'Won',
+  'Nyerési arány': 'Win rate',
+  'Legjobb idő': 'Best time',
+  'Legkevesebb lépés': 'Fewest moves',
+  'Legjobb pontszám': 'Best score',
+  'Mostani sorozat': 'Current streak',
+  'Leghosszabb sorozat': 'Longest streak',
+
+  // Sakk
+  'Sakk': 'Chess',
+  'Gép ellen, vagy ketten egy telefonon': 'Against the computer, or two on one phone',
+  'Sakktábla': 'Chessboard',
+  'Gép ellen': 'Against the computer',
+  'Két játékos': 'Two players',
+  'Világos lép': 'White to move',
+  'Sötét lép': 'Black to move',
+  'Világos lép – sakk!': 'White to move – check!',
+  'Sötét lép – sakk!': 'Black to move – check!',
+  'A gép gondolkodik…': 'The computer is thinking…',
+  'Fordít': 'Flip',
+  'Új parti': 'New game',
+  'Szint': 'Level',
+  'Melyik színnel játszol?': 'Which colour do you play?',
+  'Világossal': 'White',
+  'Sötéttel': 'Black',
+  'Véletlen': 'Random',
+  'A tábla forduljon a soron lévő felé': 'Turn the board towards the player to move',
+  'Indítás': 'Start',
+  'Melyik bábu legyen?': 'Promote to which piece?',
+  'Vezér': 'Queen',
+  'Bástya': 'Rook',
+  'Futó': 'Bishop',
+  'Huszár': 'Knight',
+  'Vesztettél': 'You lost',
+  'Döntetlen': 'Draw',
+  'Világos nyert': 'White won',
+  'Sötét nyert': 'Black won',
+  'Matt.': 'Checkmate.',
+  'Patt: nincs szabályos lépés, de sakk sincs.': 'Stalemate: there is no legal move, and no check either.',
+  'Háromszor állt elő ugyanaz az állás.': 'The same position occurred three times.',
+  '50 lépés telt el ütés és gyaloglépés nélkül.': '50 moves passed without a capture or a pawn move.',
+  'Nincs elég bábu a matthoz.': 'There are not enough pieces left to checkmate.',
+  'Tábla megnézése': 'View the board',
+  'Győzelmek': 'Wins',
+  'Döntetlenek': 'Draws',
+  'Vereségek': 'Losses',
+  'KVBFH': 'KQRBN',
+
+  // Szabályok
+  'Szabályok': 'Rules',
+
+  // Frissítés
+  'Új verzió érhető el': 'A new version is available',
+  'Frissítés': 'Update',
+
+  // Lapok (képernyőolvasónak)
+  'pikk': 'spades',
+  'kőr': 'hearts',
+  'káró': 'diamonds',
+  'treff': 'clubs',
+};
+
+let lang = 'hu';
+
+export function getLang() { return lang; }
+
+export function setLang(value) {
+  lang = value === 'en' ? 'en' : 'hu';
+  document.documentElement.lang = lang;
+}
+
+// A szöveg a választott nyelven. A {0}, {1}… helyére a további paraméterek kerülnek.
+export function t(text, ...args) {
+  let out = lang === 'en' && Object.hasOwn(EN, text) ? EN[text] : text;
+  args.forEach((value, k) => { out = out.replace('{' + k + '}', String(value)); });
+  return out;
+}
