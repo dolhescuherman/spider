@@ -201,6 +201,7 @@ A felület egy játékasztal: diófa, filc, elefántcsont és sárgaréz. Három
 - **Kontraszt:** a szövegek a saját helyükön legalább 4,5-szeresek (fán 6,8, sárgarézen 6,8, filcen 5,5 a leggyengébb érték).
 - Betűtípus: Optima (iPhone), Candara (Windows), Noto Sans vagy a rendszer betűje (Android); külső betűtípus nincs. A kártyalapok számai a sima rendszerbetűvel maradtak.
 - Ellenőrizve a gépen 393×852 és 852×393 méretben. Valódi telefonon még nincs kipróbálva.
+- **iPhone, telepített app (0.14.1):** friss iOS-en a rendszer homályos sávja kb. 20 képponttal az állapotsor alá lóg (WebKit 301994), ezért a fejléc 22 képponttal lejjebb kezdődik (előtte 40 volt). Az alsó fa perem csak a rendszer sávjáig ér, a főmenü tömörebb, így görgetés nélkül kifér. A gépen utánzott szélekkel ellenőrizve; valódi iPhone-on még nem.
 
 ## 7. Tárolt adatok (csak a telefonon)
 

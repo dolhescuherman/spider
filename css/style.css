@@ -87,10 +87,11 @@ html, body {
   html, body { height: 100vh; }
 }
 
-/* Telepített app iPhone-on, állva: a rendszer az állapotsor alatti sávot elmossa, ezért a fejléc lejjebb kezdődik. */
+/* Telepített app iPhone-on, állva: a rendszer homályos sávja kb. 20 képponttal az állapotsor alá lóg (WebKit 301994-es hiba),
+   ezért a fejléc ennyivel lejjebb kezdődik. Ahol a rendszer nem ad felső margót, ott eltolás sem kell. */
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone) and (orientation: portrait) {
-    :root { --safe-t: calc(env(safe-area-inset-top, 0px) + 40px); }
+    :root { --safe-t: calc(env(safe-area-inset-top, 0px) + min(22px, env(safe-area-inset-top, 0px))); }
   }
 }
 
@@ -481,7 +482,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   position: fixed; inset: 0; z-index: 50;
   display: flex;
   overflow-y: auto;
-  padding: 24px 18px;
+  padding: max(24px, var(--safe-t)) 18px max(24px, var(--safe-b));
   background: rgba(14, 7, 3, 0.62);
 }
 /* Az ablak filccel bélelt tálca fa keretben: a keret maga a szegély, a belső árnyék a filcre vetül. */
@@ -545,6 +546,17 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 
 @media (min-width: 620px) {
   .tiles { grid-template-columns: 1fr 1fr; gap: 12px; }
+}
+
+/* Telepített app, állva: a felső és alsó sáv miatt kevesebb a hely, ezért a főmenü tömörebb, hogy görgetés nélkül kiférjen. */
+@media (display-mode: standalone) and (orientation: portrait) and (max-height: 940px) {
+  .hero { padding-top: 4px; padding-bottom: 12px; }
+  .hero::before, .hero::after, .hello::after { top: 2px; }
+  .tiles { gap: 9px; }
+  .tile { min-height: 66px; padding-top: 7px; padding-bottom: 7px; }
+  .tile .art { width: 69px; height: 52px; }
+  .menu-actions { margin-top: 14px; }
+  .version { margin-top: 10px; }
 }
 
 /* Fektetett telefon: az ablak szélesebb, a gombjai két oszlopban állnak, hogy görgetés nélkül kiférjen. */
