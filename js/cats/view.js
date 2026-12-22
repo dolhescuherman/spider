@@ -4,6 +4,7 @@
 import { h } from '../dom.js';
 import { CARDS, GOOD_NAMES, SIX } from './cards.js';
 import { GOALS } from './goals.js';
+import { SIX_HU, cardName, goodHu, isHu, powerHu, tr, typeHu } from './text.js';
 import { cardArt, cardIcon, clawIcon, eyeIcon, goodIcon, heartIcon, tagIcon, tossIcon, vpIcon } from './art.js';
 
 export const PHASES = ['', 'I', 'II', 'III', 'IV', 'V'];
@@ -57,10 +58,11 @@ const pill = ([f, icons]) => h('span', { class: 'rc-p' }, h('u', null, PHASES[f]
 const goodChip = (c) => h('span', { class: 'rc-good g' + c.good }, goodIcon(c.good));
 
 export function label(c) {
-  return c.name + ', ' + typeName(c) + ', cost ' + c.cost + ', ' + (c.six ? 'variable points' : c.vp + ' points');
+  return [cardName(c), typeName(c), tr('cost {0}', c.cost), c.six ? tr('variable points') : tr('{0} points', c.vp)].join(', ');
 }
 
 export function typeName(c) {
+  if (isHu()) return typeHu(c);
   const tag = c.tag ? { alley: 'Alley ', palace: 'Palace ', temple: 'Temple ' }[c.tag] : '';
   if (c.t === 'T') return tag + 'Trick';
   return tag + (c.def ? (tag ? 'defended territory' : 'Defended territory') : (tag ? 'territory' : 'Territory'));
@@ -84,7 +86,7 @@ export function smallCard(id, hasGood, now) {
     hasGood ? goodChip(c) : null,
     h('span', { class: 'rc-low' },
       h('span', { class: 'rc-pw' }, lines(c).map(pill), c.six ? sixPill(c) : null),
-      h('span', { class: 'rc-nm' }, c.name)));
+      h('span', { class: 'rc-nm' }, cardName(c))));
 }
 
 export function tinyCard(id, hasGood, now) {
@@ -108,13 +110,14 @@ export function bigCard(id) {
         const own = all.filter((x) => x[0] === f);
         return h('div', { class: own.length ? 'on' : null }, h('u', null, PHASES[f]), own.map((x) => h('span', null, x[1])));
       }))),
-    c.six ? h('div', { class: 'rc-sixbox' }, SIX[c.six].rows.map(([n, text]) => h('p', null, vpIcon(n), h('span', null, text)))) : null,
+    c.six ? h('div', { class: 'rc-sixbox' }, SIX[c.six].rows.map(([n, text], i) => h('p', null, vpIcon(n), h('span', null, isHu() ? SIX_HU[c.six][1][i] : text)))) : null,
     c.good && c.wind ? h('span', { class: 'rc-napmark' }, goodIcon(c.good, true)) : null,
-    h('div', { class: 'rc-title' }, h('b', null, c.name), h('em', null, c.tag ? tagIcon(c.tag) : null, typeName(c))));
+    h('div', { class: 'rc-title' }, h('b', null, cardName(c)), h('em', null, c.tag ? tagIcon(c.tag) : null, typeName(c))));
 }
 
 // Egy képesség szövege.
 function powerText(w, c) {
+  if (isHu()) return powerHu(w, c);
   const n = (k, word) => k + ' ' + word + (k > 1 ? 's' : '');
   const good = w.g ? GOOD_NAMES[w.g] : '';
   if (w.f === 1) return [w.draw ? 'look at ' + n(w.draw, 'more card') : '', w.keep ? 'keep ' + n(w.keep, 'more card') : ''].filter(Boolean).join(', ');
@@ -147,8 +150,10 @@ function powerText(w, c) {
 export function cardText(id, now) {
   const c = CARDS[id];
   const rows = c.p.map((w) => [PHASES[w.f], powerText(w, c)]);
-  if (c.good) rows.push(c.wind ? ['', 'Napping: gets ' + GOOD_NAMES[c.good] + ' when placed, later only through other powers'] : ['V', 'makes ' + GOOD_NAMES[c.good]]);
-  if (c.six) rows.push(['', 'End of the game: ' + SIX[c.six].text + (now ? '. ' + (now.placed ? 'Worth ' + now.n + ' now' : 'Placed now it would be worth ' + now.n) : '')]);
+  if (c.good && isHu()) rows.push(c.wind ? ['', 'Szunyókáló: lerakáskor ' + goodHu(c.good, 1) + ' kap, később csak más képességgel'] : ['V', goodHu(c.good, 1) + ' termel']);
+  else if (c.good) rows.push(c.wind ? ['', 'Napping: gets ' + GOOD_NAMES[c.good] + ' when placed, later only through other powers'] : ['V', 'makes ' + GOOD_NAMES[c.good]]);
+  if (c.six && isHu()) rows.push(['', 'A parti végén: ' + SIX_HU[c.six][0] + (now ? '. ' + (now.placed ? 'Most ennyit ér: ' : 'Most lerakva ennyit érne: ') + now.n : '')]);
+  else if (c.six) rows.push(['', 'End of the game: ' + SIX[c.six].text + (now ? '. ' + (now.placed ? 'Worth ' + now.n + ' now' : 'Placed now it would be worth ' + now.n) : '')]);
   rows.sort((a, b) => (a[0] ? PHASES.indexOf(a[0]) : 9) - (b[0] ? PHASES.indexOf(b[0]) : 9));
   return h('ul', { class: 'rc-text' }, rows.map(([f, text]) => h('li', null, h('b', null, f), h('span', null, text))));
 }

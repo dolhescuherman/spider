@@ -250,6 +250,7 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 23 | Race for the Cats: a hatos trükkök pontozása a lapon, élő pontérték az asztalon, két új különleges lap (Fortune Teller, Champion Nappers) (0.17.0) — **kész, fent van (0.17.0)** | 2000 gép–gép partin a szabályok végig stimmelnek; a 0.16.0-ban félbehagyott parti folytatható |
 | 24 | Race for the Cats: célok – partinként három „elsőként” és két „legtöbb” cél, kikapcsolható (0.18.0) — **kész, fent van (0.18.0)** | 2400 gép–gép partin a szabályok végig stimmelnek; mind a 17 cél elérhető; a korábban félbehagyott parti célok nélkül folytatható |
 | 25 | Race for the Cats: teljes szabályleírás példákkal, a játékból is megnyitható (0.18.1) — **kész, fent van (0.18.1)** | mind a 12 hatos trükk és a 17 cél szerepel benne; magyarul és angolul is kifér |
+| 26 | Race for the Cats magyarul is: lapnevek, képességek, célok, felület; az app nyelvét követi (0.19.0) — **kész, fent van (0.19.0)** | teljes partik mindkét nyelven hiba nélkül; a magyar nevek kiférnek a kis lapokon |
 
 ## 9. Kipróbálás
 
