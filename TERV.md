@@ -251,6 +251,7 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 24 | Race for the Cats: célok – partinként három „elsőként” és két „legtöbb” cél, kikapcsolható (0.18.0) — **kész, fent van (0.18.0)** | 2400 gép–gép partin a szabályok végig stimmelnek; mind a 17 cél elérhető; a korábban félbehagyott parti célok nélkül folytatható |
 | 25 | Race for the Cats: teljes szabályleírás példákkal, a játékból is megnyitható (0.18.1) — **kész, fent van (0.18.1)** | mind a 12 hatos trükk és a 17 cél szerepel benne; magyarul és angolul is kifér |
 | 26 | Race for the Cats magyarul is: lapnevek, képességek, célok, felület; az app nyelvét követi (0.19.0) — **kész, fent van (0.19.0)** | teljes partik mindkét nyelven hiba nélkül; a magyar nevek kiférnek a kis lapokon |
+| 27 | Race for the Cats: jól látszik, melyik területen van áru és melyik üres (0.19.1) — **kész, fent van (0.19.1)** | a jelölés minden vizsgált állásban egyezik a valós áruval; álló és fekvő telefonméretben is |
 
 ## 9. Kipróbálás
 

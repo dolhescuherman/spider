@@ -55,7 +55,13 @@ function lines(c) {
 const kind = (c) => (c.t === 'T' ? ' dev' : '') + (c.def ? ' def' : '') + (c.good ? ' g' + c.good + (c.wind ? ' nap' : '') : '');
 const cost = (c) => h('span', { class: 'rc-cost' }, h('i', null, String(c.cost)));
 const pill = ([f, icons]) => h('span', { class: 'rc-p' }, h('u', null, PHASES[f]), icons);
-const goodChip = (c) => h('span', { class: 'rc-good g' + c.good }, goodIcon(c.good));
+
+// Az áru helye egy asztalon lévő terület sarkán: rajta fekvő áru, vagy üres fészek. Áru nélküli lapon nincs semmi.
+export function goodMark(id, has) {
+  const c = CARDS[id];
+  if (!c.good) return null;
+  return h('span', { class: 'rc-good g' + c.good + (has ? '' : ' none') }, has ? goodIcon(c.good) : null);
+}
 
 export function label(c) {
   return [cardName(c), typeName(c), tr('cost {0}', c.cost), c.six ? tr('variable points') : tr('{0} points', c.vp)].join(', ');
@@ -76,27 +82,25 @@ const SIX_MARK = {
 const sixPill = (c) => h('span', { class: 'rc-p rc-six' }, h('u', null, c.six === 'tour' ? '1–10' : '+' + SIX[c.six].rows[0][0]), SIX_MARK[c.six]());
 
 // now: a hatos trükk mostani pontja (az asztalon lévő lapnál); nélküle kérdőjel látszik.
-export function smallCard(id, hasGood, now) {
+export function smallCard(id, now) {
   const c = CARDS[id];
   return h('div', { class: 'rc-c' + kind(c) },
     h('span', { class: 'rc-art' }, cardArt(c.name, '-6 33 100 107')),
     cost(c),
     h('span', { class: 'rc-v' }, vpIcon(!c.six ? c.vp : now === undefined ? '?' : now)),
     c.tag ? h('span', { class: 'rc-tag' }, tagIcon(c.tag)) : null,
-    hasGood ? goodChip(c) : null,
     h('span', { class: 'rc-low' },
       h('span', { class: 'rc-pw' }, lines(c).map(pill), c.six ? sixPill(c) : null),
       h('span', { class: 'rc-nm' }, cardName(c))));
 }
 
-export function tinyCard(id, hasGood, now) {
+export function tinyCard(id, now) {
   const c = CARDS[id];
   const all = lines(c);
   return h('div', { class: 'rc-c rc-tiny' + kind(c) },
     h('span', { class: 'rc-art' }, cardArt(c.name, '0 30 100 78')),
     cost(c),
     c.six ? h('span', { class: 'rc-v' }, vpIcon(now === undefined ? '?' : now)) : null,
-    hasGood ? goodChip(c) : null,
     h('span', { class: 'rc-pw' }, all.slice(0, 1).map(pill)));
 }
 
@@ -147,7 +151,8 @@ function powerText(w, c) {
 }
 
 // now: { n, placed } – a hatos trükk mostani pontja, illetve amennyit most lerakva érne.
-export function cardText(id, now) {
+// stock: van-e most áru az asztalon lévő területen (máshol undefined).
+export function cardText(id, now, stock) {
   const c = CARDS[id];
   const rows = c.p.map((w) => [PHASES[w.f], powerText(w, c)]);
   if (c.good && isHu()) rows.push(c.wind ? ['', 'Szunyókáló: lerakáskor ' + goodHu(c.good, 1) + ' kap, később csak más képességgel'] : ['V', goodHu(c.good, 1) + ' termel']);
@@ -155,6 +160,7 @@ export function cardText(id, now) {
   if (c.six && isHu()) rows.push(['', 'A parti végén: ' + SIX_HU[c.six][0] + (now ? '. ' + (now.placed ? 'Most ennyit ér: ' : 'Most lerakva ennyit érne: ') + now.n : '')]);
   else if (c.six) rows.push(['', 'End of the game: ' + SIX[c.six].text + (now ? '. ' + (now.placed ? 'Worth ' + now.n + ' now' : 'Placed now it would be worth ' + now.n) : '')]);
   rows.sort((a, b) => (a[0] ? PHASES.indexOf(a[0]) : 9) - (b[0] ? PHASES.indexOf(b[0]) : 9));
+  if (stock !== undefined) rows.push(['', h('strong', null, tr(stock ? 'It holds a good now.' : 'It is empty now.'))]);
   return h('ul', { class: 'rc-text' }, rows.map(([f, text]) => h('li', null, h('b', null, f), h('span', null, text))));
 }
 

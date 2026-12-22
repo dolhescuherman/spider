@@ -12,7 +12,7 @@ import {
 } from './engine.js';
 import { FIRST_POINTS, GOALS, MOST_POINTS, TIE_POINTS, goalCount } from './goals.js';
 import { policy } from './ai.js';
-import { bigCard, cardText, goalMark, label, PHASES, powerIcons, smallCard, tinyCard } from './view.js';
+import { bigCard, cardText, goalMark, goodMark, label, PHASES, powerIcons, smallCard, tinyCard } from './view.js';
 import { cardIcon, clawIcon, eyeIcon, goodIcon, tagIcon, tossIcon, vpIcon } from './art.js';
 
 const ME = 0;
@@ -82,7 +82,7 @@ function modal(heading, body, buttons, cls) {
   });
 }
 
-const zoom = (id, now) => modal(nameOf(id), h('div', { class: 'rc-zoombox' }, bigCard(id), cardText(id, now)), [[null, 'Close', true]], 'rc-zoom');
+const zoom = (id, now, stock) => modal(nameOf(id), h('div', { class: 'rc-zoombox' }, bigCard(id), cardText(id, now, stock)), [[null, 'Close', true]], 'rc-zoom');
 
 async function newGameDialog(opts) {
   let { level, picks, goals } = opts;
@@ -101,6 +101,7 @@ async function helpDialog(ctx) {
       line([h('span', { class: 'rc-shape ci' }, '2'), h('span', { class: 'rc-shape de' }, '4')], 'Territory: pay the cost. Red ring: needs that many Claws, costs nothing.'),
       line([h('span', { class: 'rc-shape di' }, '3')], 'Trick: pay the cost.'),
       line([goodIcon('b'), goodIcon('r'), goodIcon('g'), goodIcon('y')], 'Fish 2, Boxes 3, Catnip 4, Sunbeams 5 cards when sold with Barter.'),
+      line([h('span', { class: 'rc-good gg' }, goodIcon('g')), h('span', { class: 'rc-good gg none' })], 'In the corner of a territory on the table: it holds a good, or it is empty.'),
       line(goodIcon('g'), 'Producer (solid colour edge): makes this good at every Nap if it is empty.'),
       line(goodIcon('g', true), 'Napping territory (striped edge): comes with one good, later only refilled by the Nap bonus or a waking power.'),
       line(h('span', { class: 'rc-shape ci' }, '2'), 'No colour edge and no V good: this territory never gets goods.'),
@@ -185,17 +186,24 @@ export function catsScreen(ctx) {
     node.addEventListener('pointerdown', (event) => {
       held = false; x = event.clientX; y = event.clientY;
       stop();
-      timer = setTimeout(() => { held = true; zoom(id, sixNow(id, p)); }, LONG_PRESS);
+      timer = setTimeout(() => { held = true; zoom(id, sixNow(id, p), stockOf(id, p)); }, LONG_PRESS);
     });
     node.addEventListener('pointermove', (event) => { if (Math.hypot(event.clientX - x, event.clientY - y) > 9) stop(); });
     for (const type of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(type, stop);
     node.addEventListener('contextmenu', (event) => event.preventDefault());
-    node.addEventListener('click', () => { stop(); if (held) { held = false; return; } if (onTap) onTap(); else zoom(id, sixNow(id, p)); });
+    node.addEventListener('click', () => { stop(); if (held) { held = false; return; } if (onTap) onTap(); else zoom(id, sixNow(id, p), stockOf(id, p)); });
     return node;
   }
 
+  // Van-e áru egy asztalon lévő területen; undefined, ha a lap nincs lerakva, vagy sosem kap árut.
+  function stockOf(id, p) {
+    const y = CARDS[id].good && st.p[p].tab.find((x) => x.c === id);
+    return y ? y.g >= 0 : undefined;
+  }
+
   function cardButton(face, id, cls, onTap, pressed, p = ME) {
-    const b = h('button', { type: 'button', class: 'rc-slot' + (cls ? ' ' + cls : ''), 'aria-label': label(CARDS[id]), 'aria-pressed': pressed === undefined ? null : String(pressed) }, face);
+    const stock = stockOf(id, p);
+    const b = h('button', { type: 'button', class: 'rc-slot' + (cls ? ' ' + cls : ''), 'aria-label': label(CARDS[id]) + (stock === undefined ? '' : ', ' + tr(stock ? 'holds a good' : 'empty')), 'aria-pressed': pressed === undefined ? null : String(pressed) }, face);
     return press(b, id, onTap, p);
   }
 
@@ -306,12 +314,12 @@ export function catsScreen(ctx) {
     const edible = kind === 'eat' && power ? goodSlots(st, ME).filter((k) => fitsPower(k)) : [];
     const used = kind === 'set' && main ? (chosenOption() || {}).use || [] : [];
     const free = (n) => Array.from({ length: Math.max(0, n) }, () => h('div', { class: 'rc-free' }));
-    oppTab.replaceChildren(...st.p[AI].tab.map((y) => cardButton(tinyCard(y.c, y.g >= 0, sixValue(y.c, AI)), y.c, newMark('1.' + y.c), null, undefined, AI)), ...free(12 - st.p[AI].tab.length));
+    oppTab.replaceChildren(...st.p[AI].tab.map((y) => cardButton([tinyCard(y.c, sixValue(y.c, AI)), goodMark(y.c, y.g >= 0)], y.c, newMark('1.' + y.c), null, undefined, AI)), ...free(12 - st.p[AI].tab.length));
     myTab.replaceChildren(...st.p[ME].tab.map((y, k) => {
       const can = sellable.includes(k) || wakeable.includes(k) || edible.includes(k);
       const on = goods.includes(k);
       const cls = [can ? 'can' : '', on ? 'on' : '', used.includes(k) ? 'gone' : '', newMark('0.' + y.c), kind === 'eat' && power && power.i === k ? 'src' : ''].filter(Boolean).join(' ');
-      return cardButton(smallCard(y.c, y.g >= 0, sixValue(y.c, ME)), y.c, cls, can ? () => tapGood(k) : null, can ? on : undefined);
+      return cardButton([smallCard(y.c, sixValue(y.c, ME)), goodMark(y.c, y.g >= 0)], y.c, cls, can ? () => tapGood(k) : null, can ? on : undefined);
     }), ...free(12 - st.p[ME].tab.length));
   }
 

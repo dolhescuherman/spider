@@ -87,11 +87,18 @@
 .rc-tag { position: absolute; left: 49px; top: 5px; z-index: 2; }
 .rc-tag .rc-k { height: 15px; }
 .rc-good {
-  position: absolute; right: 3px; top: 3px; z-index: 3;
-  width: 22px; height: 22px; padding: 3px; border-radius: 5px;
-  background: var(--good); box-shadow: inset 0 0 0 2px #fff8e6, 0 1px 3px rgba(0, 0, 0, 0.6);
+  position: absolute; right: -4px; top: -5px; z-index: 3;
+  width: 29px; height: 29px; padding: 4px; border-radius: 7px;
+  background: #fffaf0; box-shadow: 0 0 0 1.5px #2c190d, 0 3px 5px rgba(0, 0, 0, 0.65);
+  transform: rotate(5deg); pointer-events: none;
 }
 .rc-good .rc-k { width: 100%; height: 100%; }
+.rc-good.none {
+  right: 3px; top: 3px; width: 21px; height: 21px; padding: 0;
+  border: 2px solid #fffaf0; background: #2c190d; box-shadow: inset 0 2px 3px #000, 0 0 0 1px #2c190d; transform: none;
+}
+.rc-slot:has(> .none) .rc-art { filter: grayscale(0.85) brightness(0.8); }
+.rc-mine .rc-slot:has(> .rc-good) .rc-tag { left: 45px; }
 .rc-low { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: block; }
 .rc-pw { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0 0 3px 3px; }
 .rc-p {
@@ -108,7 +115,8 @@
 .rc-tiny .rc-pw { position: absolute; left: 0; bottom: 0; z-index: 2; }
 .rc-tiny .rc-cost { width: 17px; height: 17px; font-size: 11px; }
 .rc-tiny.def > .rc-cost { width: 15px; height: 15px; }
-.rc-tiny .rc-good { width: 19px; height: 19px; }
+.rc-opp .rc-good { width: 24px; height: 24px; padding: 3px; }
+.rc-opp .rc-good.none { width: 17px; height: 17px; padding: 0; }
 .rc-tiny .rc-p { gap: 1px; padding-right: 2px; font-size: 10px; height: 15px; }
 .rc-tiny .rc-p u { min-width: 12px; height: 15px; padding: 0 1px; font-size: 9px; }
 .rc-tiny .rc-p .rc-k { height: 11px; }
@@ -244,6 +252,8 @@
 .rc-help p { line-height: 1.4; }
 .rc-key { flex: none; width: 84px; display: inline-flex; gap: 4px; align-items: center; }
 .rc-key .rc-k { height: 18px; }
+.rc-key .rc-good { position: static; flex: none; margin-right: 5px; }
+.rc-key .rc-good .rc-k { height: 100%; }
 .rc-shape { width: 22px; height: 22px; display: grid; place-items: center; font: 700 13px/1 var(--font-plain); background: #fff5e0; color: #2c190d; margin: 3px; }
 .rc-shape.ci { border-radius: 50%; }
 .rc-shape.de { border-radius: 50%; color: var(--claw); box-shadow: 0 0 0 3px var(--claw); }
