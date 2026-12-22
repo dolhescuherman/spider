@@ -5,6 +5,7 @@
 // A képernyő és a gépi ellenfél is csak ezt a fájlt használja; a véletlen a mentett állás része, így a parti folytatható.
 
 import { CARDS, STARTS, DECK, KINDS, PRICE, SIX } from './cards.js';
+import { FIRST_POINTS, GOALS, goalCount, goalPoints, okGoals, pickGoals } from './goals.js';
 
 export const HAND_LIMIT = 10;
 export const TABLE_END = 12;
@@ -55,7 +56,7 @@ function note(st, p, k, data) { if (st.log) st.log.push({ p, k, r: st.round, ...
 
 // ---------- Kezdés ----------
 
-export function newGame({ seed, picks = 2 }) {
+export function newGame({ seed, picks = 2, goals = false }) {
   const st = {
     v: 1, rng: seed | 0, picks, round: 0, step: 'start', todo: [], deck: [], disc: [], chips: CHIPS * 2,
     p: [0, 1].map(() => ({ hand: [], tab: [], vp: 0, act: [] })),
@@ -69,6 +70,7 @@ export function newGame({ seed, picks = 2 }) {
     for (let k = 0; k < 6; k++) st.p[p].hand.push(draw(st));
     st.q[p] = { k: 'drop', n: 2, why: 'start' };
   }
+  if (goals) st.goals = pickGoals((list) => shuffle(st, list));
   return st;
 }
 
@@ -77,6 +79,7 @@ export function cloneState(st, quiet = true) {
     v: 1, rng: st.rng, picks: st.picks, round: st.round, step: st.step, todo: st.todo.slice(), deck: st.deck.slice(), disc: st.disc.slice(), chips: st.chips,
     p: st.p.map((x) => ({ hand: x.hand.slice(), tab: x.tab.map((y) => ({ c: y.c, g: y.g })), vp: x.vp, act: x.act.slice(), ...(x.made ? { made: { ...x.made }, own: x.own } : null) })),
     q: st.q.map((x) => (x ? { ...x } : null)), over: st.over, log: quiet ? null : (st.log || []).slice(),
+    ...(st.goals ? { goals: { first: st.goals.first, most: st.goals.most, got: st.goals.got.slice() } } : null),
   };
 }
 
@@ -216,7 +219,9 @@ export function score(st, p) {
     six += n;
     detail.push({ c: c.id, n });
   }
-  return { chips: vp, cards, six, detail, total: vp + cards + six, tie: st.p[p].hand.length + tab.filter((x) => x.g >= 0).length };
+  const aims = st.goals ? goalPoints(st.goals, st.p, p) : [];
+  const goals = aims.reduce((n, x) => n + x.n, 0);
+  return { chips: vp, cards, six, detail, aims, goals, total: vp + cards + six + goals, tie: st.p[p].hand.length + tab.filter((x) => x.g >= 0).length };
 }
 
 // 1: az első játékos nyert, -1: a második, 0: döntetlen.
@@ -334,10 +339,23 @@ function nextWake(st, p, wakes) {
   st.q[p] = null;
 }
 
+// Minden fázis végén: ki teljesített elsőként egy célt.
+function checkGoals(st) {
+  st.goals.first.forEach((id, i) => {
+    if (st.goals.got[i]) return;
+    for (let p = 0; p < 2; p++) {
+      if (goalCount(id, st.p[p]) < GOALS[id].need) continue;
+      st.goals.got[i] |= 1 << p;
+      note(st, p, 'goal', { id, n: FIRST_POINTS });
+    }
+  });
+}
+
 // Addig halad, amíg valamelyik játékosnak nincs döntenivalója, vagy vége a partinak.
 export function advance(st) {
   while (!st.over && !st.q[0] && !st.q[1]) {
     if (st.step === 'start') { startRound(st); continue; }
+    if (st.goals) checkGoals(st);
     if (st.step === 'act') plan(st);
     if (st.step === '6') {
       if (st.chips <= 0 || st.p[0].tab.length >= TABLE_END || st.p[1].tab.length >= TABLE_END) { st.over = true; st.step = 'end'; return st; }
@@ -490,7 +508,7 @@ function eatOne(st, p, { w }, a) {
 // Egy betöltött állás épségét nézi: ismert lapok, egyik sincs meg többször a kelleténél, és a zsetonok száma is stimmel.
 export function validState(st) {
   try {
-    if (!st || st.v !== 1 || st.over || !Number.isInteger(st.rng) || ![1, 2].includes(st.picks) || st.p.length !== 2 || st.q.length !== 2) return false;
+    if (!st || st.v !== 1 || st.over || !Number.isInteger(st.rng) || !okGoals(st.goals) || ![1, 2].includes(st.picks) || st.p.length !== 2 || st.q.length !== 2) return false;
     const seen = new Map();
     let ok = true;
     const add = (c) => {

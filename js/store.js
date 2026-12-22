@@ -44,7 +44,7 @@ function defaults() {
       stats: {},
     },
     // Race for the Cats: a legutóbbi választások, a félbehagyott parti és szintenként az eredmények.
-    cats: { opts: { level: 'medium', picks: 2 }, save: null, stats: {} },
+    cats: { opts: { level: 'medium', picks: 2, goals: true }, save: null, stats: {} },
     // Ékkövek: pályánként a legjobb eredmény (csillagok, pontszám) és a félbehagyott pálya.
     gems: {
       levels: {}, save: null, saveDaily: null, gen: {}, adj: 0, fails: { n: 0, count: 0 },
@@ -142,7 +142,7 @@ function clean(data) {
     if (x) catsStats[level] = { won: Number(x.won) || 0, drawn: Number(x.drawn) || 0, lost: Number(x.lost) || 0 };
   }
   d.cats = {
-    opts: { level: LEVEL_IDS.includes(cto.level) ? cto.level : 'medium', picks: cto.picks === 1 ? 1 : 2 },
+    opts: { level: LEVEL_IDS.includes(cto.level) ? cto.level : 'medium', picks: cto.picks === 1 ? 1 : 2, goals: cto.goals !== false },
     save: isObj(ct.save) && isObj(ct.save.st) ? ct.save : null,
     stats: catsStats,
   };
@@ -379,7 +379,7 @@ export function recordChess(level, outcome) {
 export function catsOpts() { return state.cats.opts; }
 
 export function setCatsOpts(opts) {
-  state.cats.opts = { level: opts.level, picks: opts.picks };
+  state.cats.opts = { level: opts.level, picks: opts.picks, goals: opts.goals };
   persist();
 }
 

@@ -9,8 +9,9 @@ import { CARDS, GOOD_NAMES } from './cards.js';
 import {
   answer, claws, cloneState, devOptions, eatOptions, goodSlots, newGame, okActions, salePrice, score, setOptions, sixPoints, validState, wakeSlots, winner,
 } from './engine.js';
+import { FIRST_POINTS, GOALS, MOST_POINTS, TIE_POINTS, goalCount } from './goals.js';
 import { policy } from './ai.js';
-import { bigCard, cardText, label, PHASES, powerIcons, smallCard, tinyCard } from './view.js';
+import { bigCard, cardText, goalMark, label, PHASES, powerIcons, smallCard, tinyCard } from './view.js';
 import { cardIcon, clawIcon, goodIcon, vpIcon } from './art.js';
 
 const ME = 0;
@@ -76,12 +77,13 @@ function modal(title, body, buttons, cls) {
 const zoom = (id, now) => modal(CARDS[id].name, h('div', { class: 'rc-zoombox' }, bigCard(id), cardText(id, now)), [[null, 'Close', true]], 'rc-zoom');
 
 async function newGameDialog(opts) {
-  let { level, picks } = opts;
+  let { level, picks, goals } = opts;
   const ok = await modal('Race for the Cats', h('div', { class: 'opt-box' },
     h('span', { class: 'cap' }, 'Opponent'), seg(level, LEVELS, (v) => { level = v; }),
-    h('span', { class: 'cap' }, 'Actions each round'), seg(picks, [[1, 'One'], [2, 'Two']], (v) => { picks = v; })),
+    h('span', { class: 'cap' }, 'Actions each round'), seg(picks, [[1, 'One'], [2, 'Two']], (v) => { picks = v; }),
+    h('span', { class: 'cap' }, 'Goals'), seg(goals, [[true, 'On'], [false, 'Off']], (v) => { goals = v; })),
   [[false, 'Cancel'], [true, 'Start', true]]);
-  return ok ? { level, picks } : null;
+  return ok ? { level, picks, goals } : null;
 }
 
 function helpDialog() {
@@ -94,6 +96,7 @@ function helpDialog() {
       line(goodIcon('g', true), 'Napping territory: one good when placed, later only when woken.'),
       line(goodIcon('*'), 'Any good.'),
       line(vpIcon('?'), '6-cost Tricks score at the end of the game. The rule is printed on the card; on the table you see what it is worth now.'),
+      line(goalMark('show'), 'Goals: three go to whoever is first (3 points), two to whoever has the most at the end (5 points). Tap the row at the top to read them.'),
       line(vpIcon('paw'), 'Purrs: victory points. 12 for each player in the pool.'),
       line(clawIcon(true), 'Claws: your strength against defended territories.')),
     h('p', null, 'I Prowl: look at 2, keep 1. II Learn: play a Trick. III Claim: take a territory. IV Barter sells one good, Feast doubles the Purrs you eat. V Nap: producers make goods.'),
@@ -123,6 +126,7 @@ export function catsScreen(ctx) {
   const el = (cls, tag = 'div') => h(tag, { class: cls });
   const subEl = h('small', { role: 'status' }, '');
   const poolEl = el('rc-pool');
+  const goalsEl = h('button', { class: 'rc-goals', type: 'button', onclick: () => showGoals() });
   const oppWho = el('rc-who');
   const oppTab = el('rc-tab rc-opp');
   const midEl = el('rc-mid');
@@ -140,7 +144,7 @@ export function catsScreen(ctx) {
         h('button', { class: 'title rc-titlebtn', type: 'button', onclick: () => showMenu() }, h('b', null, 'Race for the Cats'), subEl),
         poolEl,
         h('button', { class: 'icon-btn help', type: 'button', 'aria-label': 'Szabályok', onclick: () => helpDialog() }, '?')),
-      oppWho, oppTab, midEl),
+      goalsEl, oppWho, oppTab, midEl),
     h('div', { class: 'rc-b' }, myWho, myTab, handEl),
     goEl, offerEl);
   screen.dataset.anim = settings.anim;
@@ -223,6 +227,7 @@ export function catsScreen(ctx) {
     screen.classList.toggle('acting', kindOf() === 'act');
     subEl.textContent = st.over ? 'Game over' : 'Round ' + Math.max(1, st.round) + (!x ? '. ' + RIVAL + ' are thinking…' : x.k === 'act' || x.k === 'keep' ? '. ' + INSTRUCTION[x.k](x) : '');
     poolEl.replaceChildren(vpIcon('paw'), h('b', null, String(Math.max(0, st.chips))));
+    renderGoals();
     whoRow(oppWho, AI, RIVAL);
     whoRow(myWho, ME, 'You');
     renderTables();
@@ -230,6 +235,44 @@ export function catsScreen(ctx) {
     renderHand();
     renderOffer();
     renderGo();
+  }
+
+  // A célsáv: „elsőként” célnál a saját állás, vagy hogy kié lett; „legtöbb” célnál a két állás egymás mellett.
+  function goalState(id) {
+    const { goals } = st;
+    const goal = GOALS[id];
+    const mine = goalCount(id, st.p[ME]);
+    const theirs = goalCount(id, st.p[AI]);
+    if (goal.most) {
+      const lead = Math.max(mine, theirs) < goal.need ? '' : mine === theirs ? 'both' : mine > theirs ? 'me' : 'ai';
+      return { mine, theirs, lead, text: mine + ':' + theirs };
+    }
+    const got = goals.got[goals.first.indexOf(id)];
+    return { mine, theirs, lead: ['', 'me', 'ai', 'both'][got], text: got ? '+' + FIRST_POINTS : Math.min(mine, goal.need) + '/' + goal.need };
+  }
+
+  function renderGoals() {
+    goalsEl.hidden = !st.goals;
+    if (!st.goals) return;
+    const ids = [...st.goals.first, ...st.goals.most];
+    goalsEl.setAttribute('aria-label', 'Goals: ' + ids.map((id) => GOALS[id].name).join(', '));
+    goalsEl.replaceChildren(...ids.map((id) => {
+      const x = goalState(id);
+      return h('span', { class: 'rc-goal' + (GOALS[id].most ? ' most' : '') + (x.lead ? ' ' + x.lead : '') }, goalMark(id), h('b', null, x.text));
+    }));
+  }
+
+  function showGoals() {
+    const who = { me: 'You', ai: RIVAL, both: 'Both' };
+    const item = (id) => {
+      const x = goalState(id);
+      const goal = GOALS[id];
+      const status = goal.most || !x.lead ? 'You ' + x.mine + ' · ' + RIVAL + ' ' + x.theirs + (x.lead && goal.most ? (x.lead === 'both' ? ' (tied)' : x.lead === 'me' ? ' (you lead)' : ' (they lead)') : '') : who[x.lead] + ' got it';
+      return h('li', { class: x.lead }, goalMark(id), h('span', null, h('b', null, goal.name), h('span', null, goal.text + (goal.most ? ', at least ' + goal.need : '')), h('small', null, status)));
+    };
+    modal('Goals', h('div', { class: 'rc-help rc-goallist' },
+      h('h3', null, 'First to have it: ' + FIRST_POINTS + ' points'), h('ul', null, st.goals.first.map(item)),
+      h('h3', null, 'Most at the end: ' + MOST_POINTS + ' points, ' + TIE_POINTS + ' each if tied'), h('ul', null, st.goals.most.map(item))), [[null, 'Close', true]], 'rc-wide');
   }
 
   // Az új lap a kör végéig keretes; a belépő mozgás csak az első kirajzoláskor látszik.
@@ -484,6 +527,7 @@ export function catsScreen(ctx) {
       round.list.push(x);
       if (x.k === 'place') { fresh.add(x.p + '.' + x.c); feedback('deal', settings); }
       if (x.k === 'eat' || x.k === 'sell') feedback('move', settings);
+      if (x.k === 'goal') { feedback('deal', settings); tell((x.p === ME ? 'You' : RIVAL) + ' reached ' + GOALS[x.id].name + ': +' + x.n); }
       if (x.k === 'luck') { feedback(x.hit ? 'deal' : 'no', settings); if (x.p === ME) tell(CARDS[x.c].name + ' costs ' + CARDS[x.c].cost + (x.hit ? ': it is yours!' : '. You guessed ' + x.num + '.')); }
     }
   }
@@ -567,7 +611,7 @@ export function catsScreen(ctx) {
     waiting = null;
     opts = { ...next };
     store.setCatsOpts(opts);
-    st = newGame({ seed: crypto.getRandomValues(new Uint32Array(1))[0], picks: opts.picks });
+    st = newGame({ seed: crypto.getRandomValues(new Uint32Array(1))[0], picks: opts.picks, goals: opts.goals });
     history = [];
     fresh = new Set();
     popped.clear();
@@ -594,6 +638,7 @@ export function catsScreen(ctx) {
     if (x.k === 'sell') return who + ' sold ' + GOOD_NAMES[x.g] + ' for ' + x.n;
     if (x.k === 'eat') return who + ' ate for ' + [x.vp ? x.vp + (x.vp > 1 ? ' Purrs' : ' Purr') : '', x.cards ? x.cards + (x.cards > 1 ? ' cards' : ' card') : ''].filter(Boolean).join(' and ');
     if (x.k === 'wake') return who + ' woke ' + CARDS[x.c].name;
+    if (x.k === 'goal') return who + ' reached ' + GOALS[x.id].name + ' (+' + x.n + ')';
     if (x.k === 'luck') return who + ' guessed ' + x.num + ': ' + CARDS[x.c].name + ' costs ' + CARDS[x.c].cost + (x.hit ? ', taken' : '');
     if (x.k === 'make') { const n = Object.values(x.made).reduce((a, b) => a + b, 0); return n ? who + ' made ' + n + (n > 1 ? ' goods' : ' good') : null; }
     return null;
@@ -623,6 +668,7 @@ export function catsScreen(ctx) {
     const choice = await modal(w > 0 ? 'You win' : w < 0 ? RIVAL + ' win' : 'A draw',
       h('table', { class: 'rc-score' }, h('thead', null, line('', 'You', RIVAL)), h('tbody', null,
         line('Cards', a.cards, b.cards), line('Purrs', a.chips, b.chips), line('6-cost Tricks', a.six, b.six), six,
+        st.goals ? [line('Goals', a.goals, b.goals), ...a.aims.map((x) => line(GOALS[x.id].name, x.n, '', 'sub')), ...b.aims.map((x) => line(GOALS[x.id].name, '', x.n, 'sub'))] : null,
         line('Total', a.total, b.total, 'total'), a.total === b.total ? line('Tie-break: hand and goods', a.tie, b.tie) : null)),
       [['view', 'View tables'], ['new', 'New game', true]]);
     if (choice === 'new' && screen.isConnected) askNew();
@@ -635,7 +681,7 @@ export function catsScreen(ctx) {
     opts = { ...store.catsOpts(), ...saved.opts };
     st = cloneState(saved.st, false);
     drain();
-  } else st = newGame({ seed: crypto.getRandomValues(new Uint32Array(1))[0], picks: opts.picks });
+  } else st = newGame({ seed: crypto.getRandomValues(new Uint32Array(1))[0], picks: opts.picks, goals: opts.goals });
 
   const resizer = new ResizeObserver(() => fanHand());
   resizer.observe(handEl);

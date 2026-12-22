@@ -333,8 +333,8 @@ const SECTIONS = [
     title: ['Race for the Cats', 'Race for the Cats'],
     blocks: [
       ['h', 'Cél', 'Goal'],
-      ['p', 'Gyűjts több pontot a gépnél: a lerakott lapok, a dorombolások (Purrs) és a hatos trükkök (Tricks) adják. A parti annak a körnek a végén ér véget, amelyikben valakinek 12 lapja lesz az asztalon, vagy elfogynak a dorombolások.',
-        'Score more than the computer with the cards you place, your Purrs and your 6-cost Tricks. The game ends after the round in which someone has 12 cards on the table or the Purrs run out.'],
+      ['p', 'Gyűjts több pontot a gépnél: a lerakott lapok, a dorombolások (Purrs), a hatos trükkök (Tricks) és a célok (Goals) adják. A parti annak a körnek a végén ér véget, amelyikben valakinek 12 lapja lesz az asztalon, vagy elfogynak a dorombolások.',
+        'Score more than the computer with the cards you place, your Purrs, your 6-cost Tricks and the goals. The game ends after the round in which someone has 12 cards on the table or the Purrs run out.'],
       ['h', 'Egy kör', 'A round'],
       ['p', 'Mindketten titokban akciót választotok (alapból kettőt). Csak a választott fázisok történnek meg, de azok mindkettőtöknek; a bónuszt csak az kapja, aki választotta.',
         'Both of you secretly choose actions (two by default). Only the chosen phases happen, but they happen for both; only the one who chose gets the bonus.'],
@@ -351,6 +351,12 @@ const SECTIONS = [
         ['Charming Purr: karom helyett lapokkal is fizethetsz egy piros gyűrűs területért. Surprise Pounce: eldobva +3 karom. Cardboard Disguise: eldobva ingyen terület.', 'Charming Purr: pay cards instead of Claws for a red-ring territory. Surprise Pounce: toss it for +3 Claws. Cardboard Disguise: toss it for a free territory.'],
         ['Fortune Teller: tippelj meg egy árat 1 és 7 között. Ha a pakli felső lapja annyiba kerül, a tiéd.', 'Fortune Teller: guess a cost from 1 to 7. If the top card of the deck costs that much, it is yours.'],
         ['Champion Nappers: 2 lapot húzol, ha több árut termeltél, mint a gép.', 'Champion Nappers: draw 2 cards if you made more goods than the computer.'],
+      ]],
+      ['h', 'Célok', 'Goals'],
+      ['ul', [
+        ['Minden partiban öt cél van a képernyő tetején. Koppints rájuk a leírásukért; az új parti ablakában kikapcsolhatók.', 'Every game has five goals at the top of the screen. Tap them to read what they are; you can turn them off when you start a new game.'],
+        ['Három célt elsőként kell elérni: 3 pontot ér. Ha ugyanabban a fázisban éritek el, mindketten megkapjátok.', 'Three goals go to whoever reaches them first, for 3 points. If you both reach one in the same phase, both of you score it.'],
+        ['Két célnál az számít, kinek van a legtöbb a parti végén: 5 pont, holtversenynél 3-3.', 'Two goals go to whoever has the most at the end of the game: 5 points, or 3 each if tied.'],
       ]],
       ['h', 'Kezelés', 'Controls'],
       ['ul', [

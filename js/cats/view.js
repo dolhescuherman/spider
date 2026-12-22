@@ -3,6 +3,7 @@
 
 import { h } from '../dom.js';
 import { CARDS, GOOD_NAMES, SIX } from './cards.js';
+import { GOALS } from './goals.js';
 import { cardArt, cardIcon, clawIcon, eyeIcon, goodIcon, heartIcon, tagIcon, tossIcon, vpIcon } from './art.js';
 
 export const PHASES = ['', 'I', 'II', 'III', 'IV', 'V'];
@@ -151,3 +152,11 @@ export function cardText(id, now) {
   rows.sort((a, b) => (a[0] ? PHASES.indexOf(a[0]) : 9) - (b[0] ? PHASES.indexOf(b[0]) : 9));
   return h('ul', { class: 'rc-text' }, rows.map(([f, text]) => h('li', null, h('b', null, f), h('span', null, text))));
 }
+
+// Egy cél jele a célsávon és a célok ablakában.
+const GOAL_MARK = {
+  pantry: () => goodIcon('d'), plans: () => num('◇6'), armed: () => clawIcon(), loud: () => vpIcon('paw'), stock: () => goodIcon('*'), clever: () => num('I–V'),
+  show: () => num('◇'), fine: () => num('5+'), nap: () => num('zz'), local: () => tagIcon('alley'), house: () => cardIcon(),
+  fierce: () => clawIcon(), tricky: () => num('◇'), worker: () => num('V'), land: () => num('○'), loudest: () => vpIcon('paw'), famous: () => tagIcon('palace'),
+};
+export const goalMark = (id) => h('span', { class: 'rc-gm' + (GOALS[id].most ? ' most' : '') }, GOAL_MARK[id]());

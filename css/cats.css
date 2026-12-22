@@ -113,6 +113,25 @@
 .rc-tiny .rc-p u { min-width: 12px; height: 15px; padding: 0 1px; font-size: 9px; }
 .rc-tiny .rc-p .rc-k { height: 11px; }
 
+/* ---------- Célok ---------- */
+
+.rc-goals { flex: none; position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; width: 100%; padding: 2px 8px 3px; background: none; }
+.rc-goals::after { content: ""; position: absolute; inset: -9px 0; }
+.rc-goals[hidden] { display: none; }
+.rc-goal { display: flex; align-items: center; justify-content: center; gap: 5px; height: 24px; border-radius: 7px; background: rgba(0, 0, 0, 0.24); color: var(--ink); font-size: 0.86rem; font-variant-numeric: lining-nums tabular-nums; }
+.rc-goal.most { box-shadow: inset 0 0 0 1px rgba(251, 244, 226, 0.4); }
+.rc-goal.me, .rc-goal.both { background: var(--brass); color: var(--dark-ink); }
+.rc-goal.ai { background: #7d2a22; color: #fff; }
+.rc-gm { flex: none; display: inline-grid; grid-auto-flow: column; place-items: center; min-width: 19px; height: 18px; padding: 0 3px; border-radius: 4px; background: var(--ivory); color: var(--dark-ink); }
+.rc-gm i { font: 700 11px/1 var(--font-plain); }
+.rc-gm .rc-k { height: 14px; }
+.rc-goallist .rc-gm { width: 38px; height: 30px; }
+.rc-goallist .rc-gm i { font-size: 15px; }
+.rc-goallist .rc-gm .rc-k { height: 21px; }
+.rc-goallist li > span:last-child { display: grid; gap: 1px; }
+.rc-goallist small { color: var(--ink-dim); font-size: 0.86rem; }
+.rc-goallist .me small, .rc-goallist .both small { color: var(--gold); }
+
 /* ---------- Középső sáv: akciók vagy a kérdés ---------- */
 
 .rc-mid { flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; height: 82px; padding: 8px; }

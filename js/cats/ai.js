@@ -5,6 +5,7 @@
 // A gép nem csal: az ellenfél kezét, a paklit és a most választott akcióit nem ismeri, véletlen lapokkal helyettesíti.
 
 import { CARDS, DECK, KINDS, PRICE, SIX } from './cards.js';
+import { FIRST_POINTS, GOALS, MOST_POINTS, goalCount, goalRaw, goalStep } from './goals.js';
 import {
   TABLE_END, answer, chose, claws, cloneState, devCost, devOptions, eatOptions, goodSlots, owns, salePrice,
   score, setOptions, shuffle, sum, wakeSlots,
@@ -39,6 +40,24 @@ function left(st) {
   return Math.max(0, Math.min(byTab, byChips));
 }
 
+// A még elérhető célok, a lapok értékeléséhez: a hiányzó lépés és egy lépés értéke pontban.
+function aims(st, p, L) {
+  const out = [];
+  const { first, most, got } = st.goals;
+  const add = (id, raw, gap, points) => out.push({ goal: GOALS[id], raw, gap, points });
+  first.forEach((id, i) => {
+    if (got[i] || GOALS[id].count) return;
+    add(id, goalRaw(GOALS[id], st.p[p]), GOALS[id].need - goalCount(id, st.p[p]), FIRST_POINTS);
+  });
+  for (const id of most) {
+    if (GOALS[id].count) continue;
+    const mine = goalCount(id, st.p[p]);
+    const gap = Math.max(GOALS[id].need, goalCount(id, st.p[other(p)]) + 1) - mine;
+    if (gap > -2) add(id, goalRaw(GOALS[id], st.p[p]), Math.max(1, gap), gap > 0 ? MOST_POINTS * 0.8 : MOST_POINTS * 0.25 * Math.min(1, L));
+  }
+  return out;
+}
+
 // Az asztal összegzése, hogy a lapok értékét gyorsan lehessen számolni.
 function profile(st, p) {
   const me = { left: left(st), make: { b: 0, r: 0, g: 0, y: 0 }, makers: 0, eats: 0, nappers: 0, claws: claws(st, p), six: [], hand: st.p[p].hand.length };
@@ -48,6 +67,7 @@ function profile(st, p) {
     if (c.six) me.six.push(c.six);
     for (const w of c.p) if (w.eat) me.eats += w.n * w.times;
   }
+  if (st.goals) me.aims = aims(st, p, me.left);
   return me;
 }
 
@@ -105,6 +125,10 @@ function worth(st, p, id, me) {
     if (rule.chips) n += (st.p[p].vp + me.left * me.eats * 0.8) / rule.chips;
     if (rule.claws) n += me.claws;
     n += Math.min(3, me.left * 0.5);     // a hátralévő körökben még gyűlik hozzá
+  }
+  if (me.aims) for (const x of me.aims) {
+    const step = goalStep(x.goal, x.raw, c);
+    if (step > 0) n += step >= x.gap ? x.points : x.points * 0.6 * step / (x.gap + 0.5);
   }
   return n;
 }
@@ -298,6 +322,11 @@ export function estimate(st, p) {
     for (const w of c.p) n += powerWorth(w, me, c) * 0.8;
     if (c.good && !c.wind) n += L * 0.42 * (0.8 + PRICE[c.good] * 0.12);
     if (x.g >= 0) n += L < 0.5 ? 0.2 : 0.6 + PRICE[c.good] * 0.32;
+  }
+  // Célok: a vezetés még elveszhet, a félig kész cél pedig ér valamit.
+  if (st.goals) {
+    for (const x of s.aims) if (GOALS[x.id].most) n -= x.n * 0.3 * Math.min(1, L);
+    st.goals.first.forEach((id, i) => { if (!st.goals.got[i]) n += 0.9 * Math.min(1, L) * Math.min(1, goalCount(id, st.p[p]) / GOALS[id].need); });
   }
   const { hand } = st.p[p];
   let cards = 0;
