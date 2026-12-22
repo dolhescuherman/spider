@@ -245,6 +245,7 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 18 | Átnézés hibákra az egész appban (0.14.2): mind a hét játék kedvencnek jelölhető; a napi pálya külön mentési helyet kapott; nincs hamis győzelem automata befejezés közben; pontosabb elakadás-jelzés; dupla koppintás-védelem; sakkban a gyalogátváltozás ablaka nem záródik be magától — **kész, fent van (0.14.2)** | minden javítás kipróbálva a gépen; a régi mentések megmaradnak |
 | 19 | Hang iPhone-on (0.14.3): minden érintés bekapcsolja a hangkimenetet, erősebb hangok, és beállítás, hogy némított telefonon is szóljon — **kész, fent van (0.14.3)** | valódi iPhone-on hallható |
 | 20 | Ékkövek: okosabb tipp és pontosabb pályamérés (0.15.0) — **kész, fent van (0.15.0)** | a gyártott pályák nyerési aránya a tervezett közelében van |
+| 21 | Pasziánszok: egy parti csak egyszer számít győzelemnek, akkor is, ha az automatikus felrakás indulásakor ujj van a lapon (0.15.1) — **kész, fent van (0.15.1)** | egy győzelem mind az öt játékban eggyel növeli a sorozatot |
 
 ## 9. Kipróbálás
 

@@ -305,6 +305,11 @@ export class Board {
   onUp(event) {
     const p = this.endPointer(event);
     if (!p) return;
+    // Az érintés közben elindult az automatikus felrakás: az elengedés már nem lépés, a húzott lap a helyére kerül.
+    if (this.busy || this.won) {
+      if (p.drag && p.drag.active) this.layout(true, p.drag.ids);
+      return;
+    }
     if (p.drag && p.drag.active) {
       const to = this.findDrop(p);
       if (to) this.doMove(p.hit.pile, p.hit.i, to);
@@ -417,6 +422,7 @@ export class Board {
   }
 
   finish() {
+    if (this.won) return;        // egy parti csak egyszer nyerhető meg
     this.won = true;
     this.hooks.onWin(this.animMs + 150);   // ennyi idő kell, míg az utolsó lap is a helyére ér
   }
