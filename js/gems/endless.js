@@ -11,10 +11,12 @@
 import { LEVELS } from './levels.js';
 import { autoPlay } from './engine.js';
 
-export const GEN = 2;                       // ha a gyártás szabályai változnak, a régi, eltárolt pályák érvényüket vesztik
+export const GEN = 3;                       // a gyártás változata; 3: a lépéskeretet más utánpótlással is ellenőrzi
+const PLAYABLE = [2, 3];                    // ezekkel a változatokkal készült, eltárolt pályák ma is játszhatók
 export const FIRST = LEVELS.length + 1;     // az első gyártott pálya száma
 const SKILL = 0.85;                         // a bemérő gépi játékos ügyessége (a kézi pályák végét is ez mérte)
-const GAMES = 30;                           // ennyi próbajátszma méri a szükséges lépésszámot
+const BOARDS = 24;                          // ennyi kezdőállást próbál ki
+const STREAMS = 5;                          // és mindegyiket ennyi további utánpótlással
 const CAP = 70;                             // egy próbajátszma legfeljebb ennyi lépés
 const MIN_MOVES = 10;
 const MAX_MOVES = 45;
@@ -340,41 +342,69 @@ function plainDesign(n) {
 const breath = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 // Lejátssza a tervet a gépi játékossal. Vissza: { moves, stars, seeds }, vagy null, ha a terv nem jó.
-// `step(k)`: minden próbajátszma után szól (a haladásjelzőhöz), és közben levegőt hagy a képernyőnek.
+// `step(x)`: minden próbajátszma után szól, hol tart (0…1), és közben levegőt hagy a képernyőnek.
+//
+// A játékos csak olyan kezdőállást kap, amelyből a gép már nyert. Ha a lépéskeret is ezekből a nyerésekből jönne,
+// a pálya a tervezettnél könnyebb lenne (mérve: átlagosan 8 százalékponttal). Ezért a kiválasztott állásokat a gép
+// más utánpótlással újra lejátssza, és a nyerési arányt csak ezek a játszmák adják.
 async function tune(design, p, salt, step) {
   const trial = { ...design, moves: CAP, stars: [0, 0, 0] };
-  const need = [];
+  const total = BOARDS * (STREAMS + 1);
+  const boards = [];
   let failed = 0;
-  for (let g = 0; g < GAMES; g++) {
+  for (let g = 0; g < BOARDS; g++) {
     const seed = (Math.imul(g + 1, 2654435761) ^ Math.imul(salt + 1, 40503)) >>> 0;
     const out = autoPlay(trial, seed, SKILL, false);
-    need.push({ seed, needed: out.won ? out.needed : 999 });
+    boards.push({ seed, first: out.won ? out.needed : 999, others: [] });
     if (!out.won) failed++;
     // Ha az eleje alapján reménytelen, nem játssza végig az egészet.
     if (g === 7 && failed >= 5) return null;
-    await step(g + 1);
+    await step((g + 1) / total);
   }
-  if (GAMES - failed < GAMES * Math.max(0.6, Math.min(0.9, p + 0.15))) return null;
-  const moves = quantile(need.map((x) => x.needed), p);
-  if (moves < MIN_MOVES || moves > MAX_MOVES) return null;
+  if (BOARDS - failed < BOARDS * Math.max(0.6, Math.min(0.9, p + 0.15))) return null;
+  const rough = quantile(boards.map((b) => b.first), p);
+  if (rough < MIN_MOVES - 2 || rough > MAX_MOVES) return null;
 
-  // A nyertes kezdőállások újra, a valódi lépéskerettel: ebből jönnek a csillaghatárok.
-  const real = { ...design, moves, stars: [0, 0, 0] };
-  const seeds = [];
-  const finals = [];
-  for (const x of need) {
-    if (x.needed > moves) continue;
-    const out = autoPlay(real, x.seed, SKILL, false);
-    if (!out.won) continue;
-    seeds.push(x.seed);
-    finals.push(out.score);
-    await step(GAMES);
+  // A pontos lépéskeret a becslés közelében van, ezért az ellenőrző játszmákat nem kell tovább játszani.
+  const cap = Math.min(CAP, Math.ceil(rough * 1.3) + 3);
+  const short = { ...trial, moves: cap };
+  const usable = boards.filter((b) => b.first <= cap);
+  let played = BOARDS;
+  for (let s = 1; s <= STREAMS; s++) {
+    for (const b of usable) {
+      const out = autoPlay(short, b.seed, SKILL, false, s);
+      b.others.push(out.won ? out.needed : 999);
+      await step(++played / total);
+    }
   }
-  if (seeds.length < 4) return null;
+  // Az a lépéskeret kell, amellyel a nyerési arány a legközelebb esik a célhoz.
+  let moves = 0;
+  let off = Infinity;
+  for (let m = MIN_MOVES; m <= Math.min(cap, MAX_MOVES); m++) {
+    const kept = usable.filter((b) => b.first <= m);
+    if (kept.length < 4) continue;
+    const games = kept.flatMap((b) => b.others);
+    const gap = Math.abs(games.filter((x) => x <= m).length / games.length - p);
+    if (gap < off) { off = gap; moves = m; }
+  }
+  if (!moves || off > 0.12) return null;
+
+  // Néhány nyertes játszma újra, a valódi lépéskerettel: ebből jönnek a csillaghatárok.
+  const real = { ...design, moves, stars: [0, 0, 0] };
+  const kept = usable.filter((b) => b.first <= moves).slice(0, 14);
+  const wins = [];
+  for (let s = 0; s <= STREAMS; s++) {
+    for (const b of kept) if ((s ? b.others[s - 1] : b.first) <= moves && wins.length < 24) wins.push([b.seed, s]);
+  }
+  const finals = [];
+  for (const [seed, s] of wins) {
+    finals.push(autoPlay(real, seed, SKILL, false, s).score);
+    await step(1);
+  }
   const one = Math.max(100, round100(quantile(finals, 0.15)));
   const two = Math.max(round100(quantile(finals, 0.5)), round100(one * 1.2));
   const three = Math.max(round100(quantile(finals, 0.85)), round100(two * 1.2));
-  return { moves, stars: [one, two, three], seeds: seeds.slice(0, 14) };
+  return { moves, stars: [one, two, three], seeds: kept.map((b) => b.seed) };
 }
 
 const TRIES = 9;
@@ -386,7 +416,7 @@ export async function buildLevel(n, adj, onProgress) {
   const report = (x) => { if (onProgress) onProgress(Math.min(0.99, x)); };
   for (let variant = 0; variant < TRIES; variant++) {
     const design = makeDesign(n, variant);
-    const step = async (k) => { report(1 - 0.45 ** (variant + k / GAMES)); await breath(); };
+    const step = async (x) => { report(1 - 0.45 ** (variant + x)); await breath(); };
     const tuned = await tune(design, p, n * 16 + variant, step);
     if (tuned) return { g: GEN, variant, ...tuned };
   }
@@ -403,7 +433,7 @@ export function levelFrom(n, data) {
 
 // Érvényes-e az eltárolt adat ehhez a gyártóhoz.
 export function validData(data) {
-  return Boolean(data) && data.g === GEN && Number.isInteger(data.variant) && data.variant >= -1 && data.variant < TRIES
+  return Boolean(data) && PLAYABLE.includes(data.g) && Number.isInteger(data.variant) && data.variant >= -1 && data.variant < TRIES
     && Number.isInteger(data.moves) && data.moves >= 5 && data.moves <= 60
     && Array.isArray(data.stars) && data.stars.length === 3 && data.stars.every((x) => Number.isInteger(x) && x > 0)
     && Array.isArray(data.seeds) && data.seeds.length <= 16 && data.seeds.every((x) => Number.isInteger(x) && x >= 0 && x <= 0xffffffff);

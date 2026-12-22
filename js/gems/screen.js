@@ -9,7 +9,7 @@ import { FIRST, DAILY_BASE, isHard, isDaily, dayNumber } from './endless.js';
 import { levelFor, ensure, unwatch, prepare, beginAttempt, endAttempt, abandonAttempt, bonusTier } from './supply.js';
 import { KINDS, NAMES, chestLeft, openChests, dailyGift, listText } from './boost.js';
 import {
-  createGame, restoreGame, applyMove, finale, result, starsFor, bestMove, levelMap, goalsOf, addBonus,
+  createGame, restoreGame, applyMove, finale, result, starsFor, hintMove, levelMap, goalsOf, addBonus,
   iceLeft, cratesLeft, mossLeft, keysLeft, useHammer, useShuffle, addMoves, MAX_PLUS, COMET,
 } from './engine.js';
 import { gemSprite, gemEl, dressGem, gemIcon, starSvg, obEl, setOb, obIcon, setTimer, boostIcon, GEM_COLORS } from './art.js';
@@ -693,7 +693,7 @@ function playLevel(ctx, n, level) {
     if (busy || over) return;
     clearHint();
     select(-1);
-    const move = bestMove(st);
+    const move = hintMove(st);
     if (!move) return;
     const side = Math.abs(move.a - move.b) === 1;
     const first = elAt(Math.min(move.a, move.b));

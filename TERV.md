@@ -143,8 +143,9 @@ Hogyan készül:
 
 **Végtelen mód (0.10.0).** A 60. pálya után a pályákat a gép gyártja, így sosem fogynak el.
 - **Terv:** a pálya számából mindig ugyanaz a tábla áll elő (méret, alak, 1–4 féle akadály tükrös mintákban, 1–3 cél).
-- **Bemérés:** egy gépi játékos 30 próbajátszmát játszik rajta. Ebből jön a lépéskeret és a csillaghatár. Ami túl könnyű, túl hosszú vagy megnyerhetetlen, kiesik, és jön a következő változat.
+- **Bemérés (0.15.0-tól):** egy gépi játékos 24 kezdőállást próbál ki, majd a használhatókat 5-féle más utánpótlással újra lejátssza. A lépéskeretet csak ezek az ellenőrző játszmák adják. Előtte (30 játszma) a pályák átlagosan 8 százalékponttal könnyebbek voltak a tervezettnél; 40 pályán mérve most a cél 53,2%, a mért arány 53,6%. A korábban elkészült pályák nem változnak, a 60 kézi pálya sem. Ami túl könnyű, túl hosszú vagy megnyerhetetlen, kiesik, és jön a következő változat.
 - **Ellenőrzött kezdőállás:** a játékos csak olyan kezdőállást kap, amelyből a gép a lépéskereten belül nyert.
+- **Okosabb tipp (0.15.0):** a tipp számol a táblán maradó különleges kövekkel, és minden lépést 12-féle utánpótlással próbál ki. Hat nehéz kézi pályán a régi tippet követve a partik kb. 54%-a, az újat követve kb. 80%-a nyerhető. A pályákat továbbra is a régi, egyszerűbb gépi játékos méri be, így a nehézség nem függ a tipptől.
 - **Ritmus:** tízes körök – a kör közepén nehéz, a végén nagyon nehéz pálya, utánuk egy könnyebb.
 - **Igazodó nehézség:** ha a játékos sorra elsőre nyer, a következő pályák lépéskerete szűkül; ha sokszor elakad, enged. Nyíltan, a szabályoknál leírva; a már elkészült pályán nem változtat (nincs ajándék győzelem).
 - **Háttérgyártás:** a következő pálya külön szálon készül, amíg az előzőt játsszák; ha a telefon ezt nem tudja, a fő szálon, haladásjelzővel.
@@ -243,6 +244,7 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 17 | Új kinézet az egész appban: fa, filc és sárgaréz játékasztal; az Ékkövek ékszerdobozban; a nyitott ablak nem marad ott Vissza gombra — **kész, fent van (0.14.0)** | minden képernyő az új rendszert használja; álló és fekvő nézetben, magyarul és angolul, mind a négy asztalszínnel kifér |
 | 18 | Átnézés hibákra az egész appban (0.14.2): mind a hét játék kedvencnek jelölhető; a napi pálya külön mentési helyet kapott; nincs hamis győzelem automata befejezés közben; pontosabb elakadás-jelzés; dupla koppintás-védelem; sakkban a gyalogátváltozás ablaka nem záródik be magától — **kész, fent van (0.14.2)** | minden javítás kipróbálva a gépen; a régi mentések megmaradnak |
 | 19 | Hang iPhone-on (0.14.3): minden érintés bekapcsolja a hangkimenetet, erősebb hangok, és beállítás, hogy némított telefonon is szóljon — **kész, fent van (0.14.3)** | valódi iPhone-on hallható |
+| 20 | Ékkövek: okosabb tipp és pontosabb pályamérés (0.15.0) — **kész, fent van (0.15.0)** | a gyártott pályák nyerési aránya a tervezett közelében van |
 
 ## 9. Kipróbálás
 

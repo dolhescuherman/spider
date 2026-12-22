@@ -1090,11 +1090,64 @@ export function bestMove(st) {
   return best;
 }
 
+// ---------- Tipp ----------
+// A pályák bemérése a fenti, egyszerűbb bestMove-val megy (ahhoz igazodik minden lépéskeret), ezért azon nem szabad
+// változtatni. A tipp ennél okosabb: számol a táblán maradó különleges kövekkel, és minden lépést többféle
+// utánpótlással próbál ki. Mérve: a 46–60. pályák közül hatot a bestMove kb. 54%-ban nyer meg, ez kb. 80%-ban.
+// A két lépéses előrenézés ehhez képest nem hozott mérhető javulást, viszont háromszor lassabb volt.
+
+const HINT_TRIES = 12;
+
+// Mennyit ér egy táblán maradó különleges kő, a célhoz hiányzó munkában mérve. Két szomszédos együtt többet ér.
+const WORTH = { [LINE_H]: 3, [LINE_V]: 3, [BOMB]: 3.75, [COMET]: 3, [PRISM]: 7.5 };
+
+function potential(st) {
+  let x = 0;
+  st.gems.forEach((g, i) => {
+    if (!g || !WORTH[g.k]) return;
+    x += WORTH[g.k];
+    const right = (i + 1) % st.cols ? st.gems[i + 1] : null;
+    const down = st.gems[i + st.cols];
+    if (right && WORTH[right.k]) x += 2.25;
+    if (down && WORTH[down.k]) x += 2.25;
+  });
+  return x * Math.min(1, st.movesLeft / 3);   // a végén már nincs idő elsütni őket
+}
+
+function worth(st) {
+  const end = result(st);
+  if (end === 'won') return 1e6 + st.movesLeft * 1000 + st.score;
+  if (end === 'lost') return -1e6 - burden(st) * 150;
+  return (potential(st) - burden(st)) * 150 + st.score;
+}
+
+export function hintMove(st) {
+  let best = null;
+  let bestValue = -Infinity;
+  for (const move of findMoves(st)) {
+    let value = 0;
+    for (let k = 1; k <= HINT_TRIES; k++) {
+      // Mindegyik próba más véletlennel pótol; a valódi folytatást egyik sem látja.
+      const copy = clone(st);
+      copy.seed = (copy.seed ^ Math.imul(k, 0x5bd1e995)) >>> 0;
+      applyMove(copy, move.a, move.b);
+      value += worth(copy);
+    }
+    if (value > bestValue) { bestValue = value; best = move; }
+  }
+  return best;
+}
+
 // Gépi játékos a pályák nehézségének beméréséhez. `skill`: a lépések ekkora részénél választja a legjobbat,
 // különben találomra lép (egy figyelmes, de nem tökéletes embert utánoz). `free`: a cél elérése után is játszik tovább.
-export function autoPlay(level, seed, skill, free) {
+// `stream`: 0 = a kezdőálláshoz tartozó utánpótlás; más szám = ugyanaz a tábla, de más kövek esnek be.
+export function autoPlay(level, seed, skill, free, stream = 0) {
   const st = createGame(level, seed);
   const dice = { seed: (seed ^ 0x2545f491) >>> 0 };
+  if (stream) {
+    st.seed = (st.seed ^ Math.imul(stream, 0x2c1b3c6d)) >>> 0;
+    dice.seed = (dice.seed ^ Math.imul(stream, 0x297a2d39)) >>> 0;
+  }
   let done = null;
   let needed = null;      // hány lépésből lett meg a cél
   while (st.movesLeft > 0) {
