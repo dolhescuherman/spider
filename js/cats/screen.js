@@ -2,12 +2,12 @@
 // A játékos mindig a 0. helyen ül, a gép az 1. helyen. A gép válasza csak a játékosé után jelenik meg.
 
 import * as store from '../store.js';
-import { h, confirmDialog } from '../dom.js';
+import { h, confirmDialog, toast } from '../dom.js';
 import { seg } from '../screens.js';
 import { feedback } from '../sound.js';
 import { CARDS, GOOD_NAMES } from './cards.js';
 import {
-  answer, claws, cloneState, devOptions, eatOptions, goodSlots, newGame, okActions, salePrice, score, setOptions, validState, wakeSlots, winner,
+  answer, claws, cloneState, devOptions, eatOptions, goodSlots, newGame, okActions, salePrice, score, setOptions, sixPoints, validState, wakeSlots, winner,
 } from './engine.js';
 import { policy } from './ai.js';
 import { bigCard, cardText, label, PHASES, powerIcons, smallCard, tinyCard } from './view.js';
@@ -73,7 +73,7 @@ function modal(title, body, buttons, cls) {
   });
 }
 
-const zoom = (id) => modal(CARDS[id].name, h('div', { class: 'rc-zoombox' }, bigCard(id), cardText(id)), [[null, 'Close', true]], 'rc-zoom');
+const zoom = (id, now) => modal(CARDS[id].name, h('div', { class: 'rc-zoombox' }, bigCard(id), cardText(id, now)), [[null, 'Close', true]], 'rc-zoom');
 
 async function newGameDialog(opts) {
   let { level, picks } = opts;
@@ -93,6 +93,7 @@ function helpDialog() {
       line([goodIcon('b'), goodIcon('r'), goodIcon('g'), goodIcon('y')], 'Fish 2, Boxes 3, Catnip 4, Sunbeams 5 cards when sold with Barter.'),
       line(goodIcon('g', true), 'Napping territory: one good when placed, later only when woken.'),
       line(goodIcon('*'), 'Any good.'),
+      line(vpIcon('?'), '6-cost Tricks score at the end of the game. The rule is printed on the card; on the table you see what it is worth now.'),
       line(vpIcon('paw'), 'Purrs: victory points. 12 for each player in the pool.'),
       line(clawIcon(true), 'Claws: your strength against defended territories.')),
     h('p', null, 'I Prowl: look at 2, keep 1. II Learn: play a Trick. III Claim: take a territory. IV Barter sells one good, Feast doubles the Purrs you eat. V Nap: producers make goods.'),
@@ -114,6 +115,7 @@ export function catsScreen(ctx) {
   let main = null;           // a lerakni kívánt lap: { i, how }
   let power = null;          // a választott fogyasztó képesség: { i, j }
   let goods = [];            // a kijelölt áruk helye
+  let guess = 0;             // a tippelős képességhez választott ár
   let fresh = new Set();     // a körben lerakott lapok (kiemelve)
   const popped = new Set();  // amelyik új lap belépő mozgása már lement
   let history = [];          // a körök eseményei
@@ -143,8 +145,18 @@ export function catsScreen(ctx) {
     goEl, offerEl);
   screen.dataset.anim = settings.anim;
 
+  // Egy hatos trükk mostani pontja annál, akié; kézben lévő lapnál: mennyit érne, ha most lerakná.
+  function sixNow(id, p) {
+    const { six } = CARDS[id];
+    if (!six) return null;
+    const { tab, vp } = st.p[p];
+    const placed = tab.some((x) => x.c === id);
+    return { n: sixPoints(placed ? tab : [...tab, { c: id }], vp, six), placed };
+  }
+  const sixValue = (id, p) => (CARDS[id].six ? sixNow(id, p).n : undefined);
+
   // Koppintás: választás; hosszan nyomva: a lap nagyban.
-  function press(node, id, onTap) {
+  function press(node, id, onTap, p) {
     let timer = 0;
     let held = false;
     let x = 0;
@@ -153,23 +165,23 @@ export function catsScreen(ctx) {
     node.addEventListener('pointerdown', (event) => {
       held = false; x = event.clientX; y = event.clientY;
       stop();
-      timer = setTimeout(() => { held = true; zoom(id); }, LONG_PRESS);
+      timer = setTimeout(() => { held = true; zoom(id, sixNow(id, p)); }, LONG_PRESS);
     });
     node.addEventListener('pointermove', (event) => { if (Math.hypot(event.clientX - x, event.clientY - y) > 9) stop(); });
     for (const type of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(type, stop);
     node.addEventListener('contextmenu', (event) => event.preventDefault());
-    node.addEventListener('click', () => { stop(); if (held) { held = false; return; } if (onTap) onTap(); else zoom(id); });
+    node.addEventListener('click', () => { stop(); if (held) { held = false; return; } if (onTap) onTap(); else zoom(id, sixNow(id, p)); });
     return node;
   }
 
-  function cardButton(face, id, cls, onTap, pressed) {
+  function cardButton(face, id, cls, onTap, pressed, p = ME) {
     const b = h('button', { type: 'button', class: 'rc-slot' + (cls ? ' ' + cls : ''), 'aria-label': label(CARDS[id]), 'aria-pressed': pressed === undefined ? null : String(pressed) }, face);
-    return press(b, id, onTap);
+    return press(b, id, onTap, p);
   }
 
   const q = () => (st && !st.over && !busy ? st.q[ME] : null);
   const kindOf = () => { const x = q(); return x ? x.k : ''; };
-  const reset = () => { picked = []; main = null; power = null; goods = []; };
+  const reset = () => { picked = []; main = null; power = null; goods = []; guess = 0; };
   const toggle = (list, x, max) => {
     const at = list.indexOf(x);
     if (at >= 0) { list.splice(at, 1); return; }
@@ -235,12 +247,12 @@ export function catsScreen(ctx) {
     const edible = kind === 'eat' && power ? goodSlots(st, ME).filter((k) => fitsPower(k)) : [];
     const used = kind === 'set' && main ? (chosenOption() || {}).use || [] : [];
     const free = (n) => Array.from({ length: Math.max(0, n) }, () => h('div', { class: 'rc-free' }));
-    oppTab.replaceChildren(...st.p[AI].tab.map((y) => cardButton(tinyCard(y.c, y.g >= 0), y.c, newMark('1.' + y.c))), ...free(12 - st.p[AI].tab.length));
+    oppTab.replaceChildren(...st.p[AI].tab.map((y) => cardButton(tinyCard(y.c, y.g >= 0, sixValue(y.c, AI)), y.c, newMark('1.' + y.c), null, undefined, AI)), ...free(12 - st.p[AI].tab.length));
     myTab.replaceChildren(...st.p[ME].tab.map((y, k) => {
       const can = sellable.includes(k) || wakeable.includes(k) || edible.includes(k);
       const on = goods.includes(k);
       const cls = [can ? 'can' : '', on ? 'on' : '', used.includes(k) ? 'gone' : '', newMark('0.' + y.c), kind === 'eat' && power && power.i === k ? 'src' : ''].filter(Boolean).join(' ');
-      return cardButton(smallCard(y.c, y.g >= 0), y.c, cls, can ? () => tapGood(k) : null, can ? on : undefined);
+      return cardButton(smallCard(y.c, y.g >= 0, sixValue(y.c, ME)), y.c, cls, can ? () => tapGood(k) : null, can ? on : undefined);
     }), ...free(12 - st.p[ME].tab.length));
   }
 
@@ -261,14 +273,22 @@ export function catsScreen(ctx) {
     if (kind === 'keep') { midEl.replaceChildren(); return; }      // a húzott lapok tálcája takarja
     let chips = [];
     if (kind === 'eat') {
-      chips = eatOptions(st, ME).list.map((o) => chip([powerIcons({ ...o.w, times: o.left })], power && power.i === o.i && power.j === o.j, () => { power = { i: o.i, j: o.j }; suggestGoods(); render(); }, CARDS[st.p[ME].tab[o.i].c].name));
+      const { list } = eatOptions(st, ME);
+      const lucky = currentPower() && currentPower().w.luck;
+      // Tippeléskor a számok jönnek előre, utánuk a többi képesség.
+      const others = list.filter((o) => !(lucky && power.i === o.i && power.j === o.j)).map((o) => chip([powerIcons({ ...o.w, times: o.left })], power && power.i === o.i && power.j === o.j, () => { power = { i: o.i, j: o.j }; guess = 0; suggestGoods(); render(); }, CARDS[st.p[ME].tab[o.i].c].name));
+      if (lucky) {
+        for (let n = 1; n <= 7; n++) chips.push(h('button', { class: 'rc-chip rc-num' + (guess === n ? ' on' : ''), type: 'button', 'aria-pressed': String(guess === n), 'aria-label': 'Cost ' + n, onclick: () => { guess = n; render(); } }, h('i', null, String(n))));
+      }
+      chips.push(...others);
     } else if ((kind === 'dev' || kind === 'set') && main) {
       const ways = options().filter((o) => o.i === main.i);
       if (ways.length > 1 || ways[0].how !== 'pay') {
         chips = ways.map((o) => chip(WAY[o.how](o), o.how === main.how, () => { main.how = o.how; suggestPay(); render(); }));
       }
     }
-    midEl.replaceChildren(h('p', null, INSTRUCTION[x.k](x)), chips.length ? h('div', { class: 'rc-chips' }, chips) : h('p', { class: 'dim' }, HINT[kind] ? HINT[kind](x) : ''));
+    const lucky = kind === 'eat' && currentPower() && currentPower().w.luck;
+    midEl.replaceChildren(h('p', null, lucky ? 'IV Guess the cost of the top card' : INSTRUCTION[x.k](x)), chips.length ? h('div', { class: 'rc-chips' }, chips) : h('p', { class: 'dim' }, HINT[kind] ? HINT[kind](x) : ''));
   }
 
   const WAY = {
@@ -355,9 +375,9 @@ export function catsScreen(ctx) {
     else if (kind === 'eat') {
       const { must } = eatOptions(st, ME);
       const o = currentPower();
-      const ready = o && (o.w.hand ? picked.length > 0 : goods.length === (o.w.sell ? 1 : o.w.n));
+      const ready = o && (o.w.luck ? guess > 0 : o.w.hand ? picked.length > 0 : goods.length === (o.w.sell ? 1 : o.w.n));
       list = [must ? side('Eat all', () => eatAll()) : side('Done', () => reply(null)),
-        go(!o ? 'Choose a power' : o.w.hand ? 'Turn ' + picked.length + ' into Purrs' : o.w.sell ? 'Sell' : 'Eat', Boolean(ready), () => reply(o.w.hand ? { ...power, cards: picked.slice() } : { ...power, goods: goods.slice() }))];
+        go(!o ? 'Choose a power' : o.w.luck ? (guess ? 'Guess ' + guess : 'Guess…') : o.w.hand ? 'Turn ' + picked.length + ' into Purrs' : o.w.sell ? 'Sell' : 'Eat', Boolean(ready), () => reply(o.w.luck ? { ...power, num: guess } : o.w.hand ? { ...power, cards: picked.slice() } : { ...power, goods: goods.slice() }))];
     } else list = [go(RIVAL + ' are thinking…', false, null)];
     goEl.replaceChildren(...list);
   }
@@ -412,7 +432,7 @@ export function catsScreen(ctx) {
 
   function fitsPower(k) {
     const o = currentPower();
-    if (!o || o.w.hand) return false;
+    if (!o || o.w.hand || o.w.luck) return false;
     const good = CARDS[st.p[ME].tab[k].c].good;
     return o.w.sell || o.w.eat === '*' || o.w.eat === 'd' || o.w.eat === good;
   }
@@ -421,7 +441,7 @@ export function catsScreen(ctx) {
     goods = [];
     picked = [];
     const o = currentPower();
-    if (!o || o.w.hand) return;
+    if (!o || o.w.hand || o.w.luck) return;
     const seen = new Set();
     for (const k of goodSlots(st, ME)) {
       const good = CARDS[st.p[ME].tab[k].c].good;
@@ -446,6 +466,15 @@ export function catsScreen(ctx) {
 
   // ---------- A parti menete ----------
 
+  // Rövid értesítés, ami magától eltűnik.
+  let closeToast = () => {};
+  function tell(text) {
+    closeToast();
+    const close = toast(text);
+    closeToast = close;
+    setTimeout(close, 2600);
+  }
+
   // Az utolsó lépés eseményei: új lapok kiemelése és a napló.
   function drain() {
     const events = st.log ? st.log.splice(0) : [];
@@ -455,6 +484,7 @@ export function catsScreen(ctx) {
       round.list.push(x);
       if (x.k === 'place') { fresh.add(x.p + '.' + x.c); feedback('deal', settings); }
       if (x.k === 'eat' || x.k === 'sell') feedback('move', settings);
+      if (x.k === 'luck') { feedback(x.hit ? 'deal' : 'no', settings); if (x.p === ME) tell(CARDS[x.c].name + ' costs ' + CARDS[x.c].cost + (x.hit ? ': it is yours!' : '. You guessed ' + x.num + '.')); }
     }
   }
 
@@ -564,6 +594,7 @@ export function catsScreen(ctx) {
     if (x.k === 'sell') return who + ' sold ' + GOOD_NAMES[x.g] + ' for ' + x.n;
     if (x.k === 'eat') return who + ' ate for ' + [x.vp ? x.vp + (x.vp > 1 ? ' Purrs' : ' Purr') : '', x.cards ? x.cards + (x.cards > 1 ? ' cards' : ' card') : ''].filter(Boolean).join(' and ');
     if (x.k === 'wake') return who + ' woke ' + CARDS[x.c].name;
+    if (x.k === 'luck') return who + ' guessed ' + x.num + ': ' + CARDS[x.c].name + ' costs ' + CARDS[x.c].cost + (x.hit ? ', taken' : '');
     if (x.k === 'make') { const n = Object.values(x.made).reduce((a, b) => a + b, 0); return n ? who + ' made ' + n + (n > 1 ? ' goods' : ' good') : null; }
     return null;
   }
@@ -613,6 +644,7 @@ export function catsScreen(ctx) {
   pump();
 
   screen.cleanup = () => {
+    closeToast();
     document.removeEventListener('visibilitychange', onHide);
     resizer.disconnect();
     token++;

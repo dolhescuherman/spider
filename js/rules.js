@@ -345,6 +345,13 @@ const SECTIONS = [
         ['IV Barter és Feast: az árukat a lapjaid pontra és lapra váltják. A Barter előtte elad egy árut lapokért, a Feast megduplázza a pontokat.', 'IV Barter and Feast: your cards turn goods into Purrs and cards. Barter first sells one good for cards, Feast doubles the Purrs.'],
         ['V Nap: minden termelő terület kap egy árut. Bónusz: egy szunyókáló (csíkos aljú) terület is.', 'V Nap: every producing territory gets a good. Bonus: so does one napping territory (striped edge).'],
       ]],
+      ['h', 'Hatos trükkök és különleges lapok', '6-cost Tricks and special cards'],
+      ['ul', [
+        ['A 6-os árú trükkök a parti végén adnak pontot, mindegyik másért. A szabály a nagyított lapra van írva, az asztalon pedig azt látod, mennyit ér most.', '6-cost Tricks score at the end of the game, each for something different. The rule is printed on the enlarged card; on the table you see what it is worth now.'],
+        ['Charming Purr: karom helyett lapokkal is fizethetsz egy piros gyűrűs területért. Surprise Pounce: eldobva +3 karom. Cardboard Disguise: eldobva ingyen terület.', 'Charming Purr: pay cards instead of Claws for a red-ring territory. Surprise Pounce: toss it for +3 Claws. Cardboard Disguise: toss it for a free territory.'],
+        ['Fortune Teller: tippelj meg egy árat 1 és 7 között. Ha a pakli felső lapja annyiba kerül, a tiéd.', 'Fortune Teller: guess a cost from 1 to 7. If the top card of the deck costs that much, it is yours.'],
+        ['Champion Nappers: 2 lapot húzol, ha több árut termeltél, mint a gép.', 'Champion Nappers: draw 2 cards if you made more goods than the computer.'],
+      ]],
       ['h', 'Kezelés', 'Controls'],
       ['ul', [
         ['Bármelyik lapot hosszan nyomva nagyban és szöveggel is elolvashatod.', 'Hold any card to read it in large, with text.'],

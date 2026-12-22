@@ -12,9 +12,11 @@
 //     toss: claws / free   – eldobva: +3 karom / ingyen terület (nem Sunbeams, nem ellenálló)
 //  4: trade (g)            – ennyivel több lap eladáskor; draw – húzás; hand – legfeljebb ennyi lap pontra váltása;
 //     sell                 – egy áru eladása bónusz nélkül;
+//     luck                 – egy ár megtippelése (1–7): ha a pakli felső lapja annyiba kerül, a játékosé;
 //     eat, n, vp, cards, times – n áru (eat: '*' bármi, 'd' csupa különböző, vagy fajta) pontra és lapra váltása
 //  5: draw; own – húzás, ha ez a terület most termelt; wake (g) – áru egy szunyókáló területre;
-//     per (g) – húzás a most termelt ilyen árukért; kinds – húzás a most termelt fajtákért
+//     per (g) – húzás a most termelt ilyen árukért; kinds – húzás a most termelt fajtákért;
+//     most – ennyi lap húzása, ha a játékos több árut termelt most, mint az ellenfele
 
 export const KINDS = ['b', 'r', 'g', 'y'];
 export const PRICE = { b: 2, r: 3, g: 4, y: 5 };
@@ -147,6 +149,10 @@ const LIST = [
   X("Explorers' Club", 'explore', { f: 1, draw: 2, keep: 1 }),
   X('Siesta Society', 'siesta', { f: 5, draw: 1 }),
   X('Night Market', 'market', { f: 4, draw: 1 }),
+
+  // ---------- Később hozzáadott lapok (mindig a lista végére, hogy a mentett partik lapszámai ne csússzanak el) ----------
+  { ...W('Fortune Teller', 2, 1, {}, eat('*', 1), { f: 4, luck: 1 }), late: true },
+  { ...T('Champion Nappers', 3, 2, 1, { f: 5, most: 2 }), late: true },
 ];
 
 export const CARDS = LIST.map((c, id) => ({ id, ...c }));
@@ -156,18 +162,19 @@ export const DECK = CARDS.filter((c) => !c.start).flatMap((c) => Array(c.n).fill
 
 const has = (c, f, test = () => true) => c.p.some((x) => x.f === f && test(x));
 
-// A hatos trükkök pontozása: [szabály szövege, pont egy lapért az asztalon (o: a lap maga-e), pont a zsetonokért]
+// A hatos trükkök pontozása. text: a szabály szövege, rows: ugyanez a lapra írva [pont, miért],
+// card: pont egy lapért az asztalon (a lap maga is számít), chips / kinds / claws: pont a zsetonokért, árufajtákért, karmokért.
 export const SIX = {
-  lady: { text: '2 per 6-cost Trick, 1 per other Trick', card: (c) => (c.t !== 'T' ? 0 : c.six ? 2 : 1) },
-  alley: { text: '2 per Alley Territory, 1 per other defended Territory', card: (c) => (c.t !== 'W' ? 0 : c.tag === 'alley' ? 2 : c.def ? 1 : 0) },
-  palace: { text: '2 per Palace card, 1 per 1 Claw on your cards', card: (c) => (c.tag === 'palace' ? 2 : 0), claws: 1 },
-  fish: { text: '2 per Fish Territory', card: (c) => (c.good === 'b' ? 2 : 0) },
-  boxes: { text: '2 per Boxes Territory', card: (c) => (c.good === 'r' ? 2 : 0) },
-  garden: { text: '3 per Catnip producer, 2 per napping Catnip Territory', card: (c) => (c.good === 'g' ? (c.wind ? 2 : 3) : 0) },
-  sun: { text: '3 per Sunbeams Territory, 1 per other Temple card', card: (c) => (c.good === 'y' ? 3 : c.tag === 'temple' ? 1 : 0) },
-  tour: { text: '1 / 3 / 6 / 10 for 1 / 2 / 3 / 4 kinds of goods', card: () => 0, kinds: [0, 1, 3, 6, 10] },
-  home: { text: '1 per 3 Purrs in tokens', card: () => 0, chips: 3 },
-  explore: { text: '1 per Territory, 1 more per card with a phase I power', card: (c) => (c.t === 'W' ? 1 : 0) + (has(c, 1) ? 1 : 0) },
-  siesta: { text: '1 per producer, 1 per other card with a phase V power', card: (c) => ((c.good && !c.wind) || has(c, 5) ? 1 : 0) },
-  market: { text: '1 per card that can eat goods, 1 per card that sells better', card: (c) => (has(c, 4, (x) => x.eat || x.hand) ? 1 : 0) + (has(c, 4, (x) => x.trade || x.sell) ? 1 : 0) },
+  lady: { text: '2 per 6-cost Trick, 1 per other Trick', rows: [[2, '6-cost Trick'], [1, 'other Trick']], card: (c) => (c.t !== 'T' ? 0 : c.six ? 2 : 1) },
+  alley: { text: '2 per Alley Territory, 1 per other defended Territory', rows: [[2, 'Alley Territory'], [1, 'other defended Territory']], card: (c) => (c.t !== 'W' ? 0 : c.tag === 'alley' ? 2 : c.def ? 1 : 0) },
+  palace: { text: '2 per Palace card, 1 per Claw on your cards', rows: [[2, 'Palace card'], [1, 'Claw on your cards']], card: (c) => (c.tag === 'palace' ? 2 : 0), claws: 1 },
+  fish: { text: '2 per Fish Territory', rows: [[2, 'Fish Territory']], card: (c) => (c.good === 'b' ? 2 : 0) },
+  boxes: { text: '2 per Boxes Territory', rows: [[2, 'Boxes Territory']], card: (c) => (c.good === 'r' ? 2 : 0) },
+  garden: { text: '3 per Catnip producer, 2 per napping Catnip Territory', rows: [[3, 'Catnip producer'], [2, 'napping Catnip Territory']], card: (c) => (c.good === 'g' ? (c.wind ? 2 : 3) : 0) },
+  sun: { text: '3 per Sunbeams Territory, 1 per other Temple card', rows: [[3, 'Sunbeams Territory'], [1, 'other Temple card']], card: (c) => (c.good === 'y' ? 3 : c.tag === 'temple' ? 1 : 0) },
+  tour: { text: '1 / 3 / 6 / 10 for 1 / 2 / 3 / 4 kinds of goods', rows: [[1, 'one kind of good'], [3, 'two kinds'], [6, 'three kinds'], [10, 'four kinds']], card: () => 0, kinds: [0, 1, 3, 6, 10] },
+  home: { text: '1 per 3 Purrs in tokens', rows: [[1, '3 Purrs in tokens']], card: () => 0, chips: 3 },
+  explore: { text: '1 per Territory, 1 more per card with a phase I power', rows: [[1, 'Territory'], [1, 'card with a phase I power']], card: (c) => (c.t === 'W' ? 1 : 0) + (has(c, 1) ? 1 : 0) },
+  siesta: { text: '1 per producer, 1 per other card with a phase V power', rows: [[1, 'producer'], [1, 'other phase V card']], card: (c) => ((c.good && !c.wind) || has(c, 5) ? 1 : 0) },
+  market: { text: '1 per card that can eat goods, 1 per card that sells better', rows: [[1, 'card that eats goods'], [1, 'card that sells better']], card: (c) => (has(c, 4, (x) => x.eat || x.hand) ? 1 : 0) + (has(c, 4, (x) => x.trade || x.sell) ? 1 : 0) },
 };

@@ -247,6 +247,7 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 20 | Ékkövek: okosabb tipp és pontosabb pályamérés (0.15.0) — **kész, fent van (0.15.0)** | a gyártott pályák nyerési aránya a tervezett közelében van |
 | 21 | Pasziánszok: egy parti csak egyszer számít győzelemnek, akkor is, ha az automatikus felrakás indulásakor ujj van a lapon (0.15.1) — **kész, fent van (0.15.1)** | egy győzelem mind az öt játékban eggyel növeli a sorozatot |
 | 22 | Race for the Cats: macskás kártyajáték gép ellen (0.16.0): öt fázis, körönként egy vagy két akció, 102 saját rajzú lap, három erősség, mentés, statisztika, szabályleírás — **kész, fent van (0.16.0)** | 1000 gép–gép partin a lapok, az áruk és a pontok száma végig stimmel; az öt kezdőlap 47–52%-ban nyer |
+| 23 | Race for the Cats: a hatos trükkök pontozása a lapon, élő pontérték az asztalon, két új különleges lap (Fortune Teller, Champion Nappers) (0.17.0) — **kész, fent van (0.17.0)** | 2000 gép–gép partin a szabályok végig stimmelnek; a 0.16.0-ban félbehagyott parti folytatható |
 
 ## 9. Kipróbálás
 

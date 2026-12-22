@@ -4,7 +4,7 @@
 // a fontos döntéseknél sok próbajátszmát futtat gyors ítélettel, és azt választja, ami átlagosan a legjobb.
 // A gép nem csal: az ellenfél kezét, a paklit és a most választott akcióit nem ismeri, véletlen lapokkal helyettesíti.
 
-import { CARDS, KINDS, PRICE, SIX } from './cards.js';
+import { CARDS, DECK, KINDS, PRICE, SIX } from './cards.js';
 import {
   TABLE_END, answer, chose, claws, cloneState, devCost, devOptions, eatOptions, goodSlots, owns, salePrice,
   score, setOptions, shuffle, sum, wakeSlots,
@@ -19,6 +19,15 @@ export const AI_LEVELS = {
 
 const CARD = 0.75;                      // ennyi pontot ér egy átlagos lap a kézben
 const other = (p) => 1 - p;
+
+// A tippelős képességhez: a saját szemmel még rejtett lapok közt a leggyakoribb ár.
+function likelyCost(st, p) {
+  const count = Array(8).fill(0);
+  for (const c of DECK) count[CARDS[c].cost]++;
+  for (const c of st.p[p].hand) count[CARDS[c].cost]--;
+  for (const m of st.p) for (const x of m.tab) count[CARDS[x.c].cost]--;
+  return count.indexOf(Math.max(...count));
+}
 
 // Becsült hátralévő körök száma: az asztal betelése vagy a zsetonok elfogyása felől.
 function left(st) {
@@ -55,6 +64,7 @@ function powerWorth(w, me, c) {
     if (w.trade) return L * 0.22 * w.trade * (w.g ? (me.make[w.g] || c.good === w.g ? 1.2 : 0.3) : 1);
     if (w.draw) return L * 0.4 * w.draw;
     if (w.hand) return L * 0.5;
+    if (w.luck) return L * 0.2;
     if (w.sell) return L * (me.makers ? 0.9 : 0.4);
     if (w.eat) {
       const supply = me.makers + (c.good && !c.wind ? 1 : 0) + me.nappers * 0.25;
@@ -69,6 +79,7 @@ function powerWorth(w, me, c) {
     if (w.wake) return L * (me.nappers ? 0.6 : 0.2);
     if (w.per) return L * 0.4 * me.make[w.per];
     if (w.kinds) return L * 0.4 * KINDS.filter((k) => me.make[k]).length;
+    if (w.most) return L * 0.35 * w.most * (me.makers > 1 ? 0.7 : me.makers ? 0.45 : 0.15);
   }
   return 0;
 }
@@ -227,6 +238,9 @@ function eatMove(st, p, me) {
       if (!cards.length) continue;
       n = 0.01;                                   // utoljára: addig még jöhet lap
       extra = { cards };
+    } else if (w.luck) {
+      n = 0.02;
+      extra = { num: likelyCost(st, p) };
     } else if (w.sell) {
       const slot = goods.slice().sort((a, b) => PRICE[CARDS[tab[b].c].good] - PRICE[CARDS[tab[a].c].good])[0];
       n = PRICE[CARDS[tab[slot].c].good] * CARD * (me.left < 1 ? 0.1 : 1);

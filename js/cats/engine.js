@@ -176,6 +176,7 @@ export function eatOptions(st, p) {
     const left = (w.times || 1) - (used[i + '.' + j] || 0);
     if (left <= 0) return;
     if (w.hand) { if (hand.length) list.push({ i, j, w, left }); return; }
+    if (w.luck) { if (st.deck.length + st.disc.length) list.push({ i, j, w, left }); return; }
     if (w.sell) { if (all) { list.push({ i, j, w, left }); must = true; } return; }
     if (!w.eat) return;
     const fits = w.eat === '*' ? all >= w.n : w.eat === 'd' ? kinds >= w.n : count[w.eat] >= w.n;
@@ -190,6 +191,17 @@ export function wakeSlots(st, p, good) {
   return out;
 }
 
+// Egy hatos trükk pontja ezzel az asztallal (vp: a játékos zsetonjai).
+export function sixPoints(tab, vp, six) {
+  const rule = SIX[six];
+  let n = 0;
+  for (const y of tab) n += rule.card(CARDS[y.c]);
+  if (rule.claws) for (const y of tab) for (const w of CARDS[y.c].p) if (w.claws && !w.g) n += w.claws * rule.claws;
+  if (rule.kinds) n += rule.kinds[KINDS.filter((k) => tab.some((y) => CARDS[y.c].good === k)).length];
+  if (rule.chips) n += Math.floor(vp / rule.chips);
+  return n;
+}
+
 // Végső pont, részletezve.
 export function score(st, p) {
   const { tab, vp } = st.p[p];
@@ -200,12 +212,7 @@ export function score(st, p) {
     const c = CARDS[x.c];
     cards += c.vp;
     if (!c.six) continue;
-    const rule = SIX[c.six];
-    let n = 0;
-    for (const y of tab) n += rule.card(CARDS[y.c]);
-    if (rule.claws) for (const y of tab) for (const w of CARDS[y.c].p) if (w.claws && !w.g) n += w.claws * rule.claws;
-    if (rule.kinds) n += rule.kinds[KINDS.filter((k) => tab.some((y) => CARDS[y.c].good === k)).length];
-    if (rule.chips) n += Math.floor(vp / rule.chips);
+    const n = sixPoints(tab, vp, c.six);
     six += n;
     detail.push({ c: c.id, n });
   }
@@ -256,6 +263,8 @@ function plan(st) {
 // Egy lépés előkészítése: kérdések a két játékosnak. A második Learn / Claim bónusza csak annak jár, aki kettőt választott.
 function open(st, step) {
   st.step = step;
+  // Ki mennyi árut termelt ebben a fázisban (a két játékos összevetéséhez).
+  const totals = step === '5b' ? st.p.map((m) => KINDS.reduce((n, k) => n + m.made[k], 0)) : null;
   for (let p = 0; p < 2; p++) {
     const me = st.p[p];
     if (step === '1') {
@@ -304,6 +313,7 @@ function open(st, step) {
       for (const x of me.tab) for (const w of CARDS[x.c].p) {
         if (w.per) n += me.made[w.per];
         if (w.kinds) n += KINDS.filter((k) => me.made[k]).length;
+        if (w.most && totals[p] > totals[1 - p]) n += w.most;
       }
       delete me.made;
       delete me.own;
@@ -450,6 +460,15 @@ function eatOne(st, p, { w }, a) {
     note(st, p, 'eat', { vp: a.cards.length * twice, cards: 0 });
     return true;
   }
+  if (w.luck) {
+    if (!Number.isInteger(a.num) || a.num < 1 || a.num > 7) return false;
+    const c = draw(st);
+    if (c < 0) return true;
+    const hit = CARDS[c].cost === a.num;
+    (hit ? me.hand : st.disc).push(c);
+    note(st, p, 'luck', { num: a.num, c, hit });
+    return true;
+  }
   const slots = goodSlots(st, p);
   if (w.sell) {
     if (!slots.includes(a.goods && a.goods[0])) return false;
@@ -486,7 +505,8 @@ export function validState(st) {
       for (const x of m.tab) { add(x.c); if (x.g !== -1) add(x.g); }
       if (!m.tab.length || !Array.isArray(m.act) || !m.act.every((a) => ACTIONS.includes(a))) return false;
     }
-    for (const c of CARDS) if ((seen.get(c.id) || 0) !== c.n) ok = false;
+    // Egy régebbi mentésből a később hozzáadott lapok még hiányozhatnak.
+    for (const c of CARDS) { const n = seen.get(c.id) || 0; if (n !== c.n && !(c.late && n === 0)) ok = false; }
     return ok && (st.q[0] !== null || st.q[1] !== null) && st.chips + st.p[0].vp + st.p[1].vp === CHIPS * 2;
   } catch {
     return false;
