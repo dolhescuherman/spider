@@ -136,8 +136,8 @@ const EN = {
   'Ez nem érvényes mentésfájl.': 'This is not a valid backup file.',
   'Ez a fájl nem ebből az alkalmazásból származik.': 'This file does not come from this app.',
   'Törlöd a statisztikát?': 'Clear the statistics?',
-  'A pasziánszok és a sakk eredményei nullázódnak. Az Ékkövek csillagai megmaradnak. Ezt nem lehet visszavonni.':
-    'The results of the solitaire games and chess are reset. Your stars in Gems stay. This cannot be undone.',
+  'A pasziánszok, a sakk és a Race for the Cats eredményei nullázódnak. Az Ékkövek csillagai megmaradnak. Ezt nem lehet visszavonni.':
+    'The results of the solitaire games, chess and Race for the Cats are reset. Your stars in Gems stay. This cannot be undone.',
   'Törlés': 'Clear',
 
   // Statisztika
@@ -153,6 +153,7 @@ const EN = {
   // Sakk
   'Sakk': 'Chess',
   'Gép ellen, vagy ketten': 'Play the computer or a friend',
+  'Kártyajáték gép ellen': 'Card game against the computer',
   'Sakktábla': 'Chessboard',
   'Gép ellen': 'Against the computer',
   'Két játékos': 'Two players',

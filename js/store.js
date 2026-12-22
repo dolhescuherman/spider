@@ -4,7 +4,7 @@ const KEY = 'pasziansz.v1';
 
 export const GAMES = ['klondike', 'spider', 'freecell', 'pyramid', 'tripeaks'];
 // A főmenü csempéi: mind kedvencnek jelölhető.
-export const MENU = [...GAMES, 'chess', 'gems'];
+export const MENU = [...GAMES, 'chess', 'gems', 'cats'];
 export const LEVEL_IDS = ['easy', 'medium', 'hard'];
 
 function defaults() {
@@ -43,6 +43,8 @@ function defaults() {
       save: null,
       stats: {},
     },
+    // Race for the Cats: a legutóbbi választások, a félbehagyott parti és szintenként az eredmények.
+    cats: { opts: { level: 'medium', picks: 2 }, save: null, stats: {} },
     // Ékkövek: pályánként a legjobb eredmény (csillagok, pontszám) és a félbehagyott pálya.
     gems: {
       levels: {}, save: null, saveDaily: null, gen: {}, adj: 0, fails: { n: 0, count: 0 },
@@ -130,6 +132,19 @@ function clean(data) {
     },
     save: isObj(c.save) && Array.isArray(c.save.moves) ? c.save : null,
     stats: chessStats,
+  };
+
+  const ct = isObj(d.cats) ? d.cats : {};
+  const cto = isObj(ct.opts) ? ct.opts : {};
+  const catsStats = {};
+  for (const level of LEVEL_IDS) {
+    const x = isObj(ct.stats) && isObj(ct.stats[level]) ? ct.stats[level] : null;
+    if (x) catsStats[level] = { won: Number(x.won) || 0, drawn: Number(x.drawn) || 0, lost: Number(x.lost) || 0 };
+  }
+  d.cats = {
+    opts: { level: LEVEL_IDS.includes(cto.level) ? cto.level : 'medium', picks: cto.picks === 1 ? 1 : 2 },
+    save: isObj(ct.save) && isObj(ct.save.st) ? ct.save : null,
+    stats: catsStats,
   };
 
   const gm = isObj(d.gems) ? d.gems : {};
@@ -322,6 +337,7 @@ export function recordResult(game, level, { won, time, moves, score }) {
 export function resetStats() {
   state.stats = {};
   state.chess.stats = {};
+  state.cats.stats = {};
   persist();
 }
 
@@ -355,6 +371,38 @@ export function recordChess(level, outcome) {
   const s = { ...chessStats(level) };
   s[outcome] += 1;
   state.chess.stats = { ...state.chess.stats, [level]: s };
+  persist();
+}
+
+// ---------- Race for the Cats ----------
+
+export function catsOpts() { return state.cats.opts; }
+
+export function setCatsOpts(opts) {
+  state.cats.opts = { level: opts.level, picks: opts.picks };
+  persist();
+}
+
+export function getCatsSave() { return state.cats.save; }
+
+export function putCatsSave(data) {
+  state.cats.save = data;
+  persist();
+}
+
+export function clearCatsSave() {
+  if (!state.cats.save) return;
+  state.cats.save = null;
+  persist();
+}
+
+export function catsStats(level) { return state.cats.stats[level] || emptyChessStats(); }
+
+// outcome: won | drawn | lost
+export function recordCats(level, outcome) {
+  const s = { ...catsStats(level) };
+  s[outcome] += 1;
+  state.cats.stats = { ...state.cats.stats, [level]: s };
   persist();
 }
 

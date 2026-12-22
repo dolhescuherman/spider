@@ -328,6 +328,31 @@ const SECTIONS = [
       ]],
     ],
   },
+  {
+    id: 'cats',
+    title: ['Race for the Cats', 'Race for the Cats'],
+    blocks: [
+      ['h', 'Cél', 'Goal'],
+      ['p', 'Gyűjts több pontot a gépnél: a lerakott lapok, a dorombolások (Purrs) és a hatos trükkök (Tricks) adják. A parti annak a körnek a végén ér véget, amelyikben valakinek 12 lapja lesz az asztalon, vagy elfogynak a dorombolások.',
+        'Score more than the computer with the cards you place, your Purrs and your 6-cost Tricks. The game ends after the round in which someone has 12 cards on the table or the Purrs run out.'],
+      ['h', 'Egy kör', 'A round'],
+      ['p', 'Mindketten titokban akciót választotok (alapból kettőt). Csak a választott fázisok történnek meg, de azok mindkettőtöknek; a bónuszt csak az kapja, aki választotta.',
+        'Both of you secretly choose actions (two by default). Only the chosen phases happen, but they happen for both; only the one who chose gets the bonus.'],
+      ['ul', [
+        ['I Prowl: megnézel 2 lapot, 1-et megtartasz. Bónusz: +5 megnézett lap, vagy +1 megnézett és +1 megtartott.', 'I Prowl: look at 2 cards, keep 1. Bonus: look at 5 more, or look at 1 and keep 1 more.'],
+        ['II Learn: leraksz egy trükköt, az árát kézből eldobott lapokkal fizeted. Bónusz: 1-gyel olcsóbb.', 'II Learn: place a Trick, paying with cards from your hand. Bonus: costs 1 less.'],
+        ['III Claim: leraksz egy területet. A piros gyűrűs területhez ennyi karom (Claws) kell, fizetni nem kell érte. Bónusz: utána húzol egy lapot.', 'III Claim: place a territory. A red ring means you need that many Claws and pay nothing. Bonus: draw a card afterwards.'],
+        ['IV Barter és Feast: az árukat a lapjaid pontra és lapra váltják. A Barter előtte elad egy árut lapokért, a Feast megduplázza a pontokat.', 'IV Barter and Feast: your cards turn goods into Purrs and cards. Barter first sells one good for cards, Feast doubles the Purrs.'],
+        ['V Nap: minden termelő terület kap egy árut. Bónusz: egy szunyókáló (csíkos aljú) terület is.', 'V Nap: every producing territory gets a good. Bonus: so does one napping territory (striped edge).'],
+      ]],
+      ['h', 'Kezelés', 'Controls'],
+      ['ul', [
+        ['Bármelyik lapot hosszan nyomva nagyban és szöveggel is elolvashatod.', 'Hold any card to read it in large, with text.'],
+        ['Két akciónál a Learn vagy a Claim kétszer is választható: koppints rá újra.', 'With two actions you can choose Learn or Claim twice: tap it again.'],
+        ['A játék nevére koppintva látod, mi történt az utolsó körökben, és új partit is ott kezdhetsz.', 'Tap the name of the game to see what happened in the last rounds and to start a new game.'],
+      ]],
+    ],
+  },
 ];
 
 const pick = (hu, en) => (getLang() === 'en' ? en : hu);
@@ -353,7 +378,7 @@ function titleOf(section) {
 
 // A képernyő. `open` annak a játéknak a neve, amelyikből a játékos idejött: az a rész nyitva jelenik meg.
 export function rulesScreen(ctx, open) {
-  const known = open === 'chess' || open === 'gems' || GAMES.includes(open);
+  const known = open === 'chess' || open === 'gems' || open === 'cats' || GAMES.includes(open);
   const parts = SECTIONS.map((section) => {
     const el = h('details', { class: 'rule' },
       h('summary', null, titleOf(section)),

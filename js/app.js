@@ -8,6 +8,7 @@ import { menuScreen, settingsScreen, statsScreen } from './screens.js';
 import { playScreen } from './play.js';
 import { chessScreen } from './chess/screen.js';
 import { gemsScreen } from './gems/screen.js';
+import { catsScreen } from './cats/screen.js';
 import { rulesScreen } from './rules.js';
 import { initSound } from './sound.js';
 
@@ -103,6 +104,7 @@ function render() {
   else if (name === 'game' && GAMES.includes(arg)) screen = playScreen(ctx, arg);
   else if (name === 'chess') screen = chessScreen(ctx);
   else if (name === 'gems') screen = gemsScreen(ctx, arg);
+  else if (name === 'cats') screen = catsScreen(ctx);
   else if (name === 'rules') screen = rulesScreen(ctx, arg);
   else screen = menuScreen(ctx);
   current = screen;

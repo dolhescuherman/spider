@@ -246,6 +246,7 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 19 | Hang iPhone-on (0.14.3): minden érintés bekapcsolja a hangkimenetet, erősebb hangok, és beállítás, hogy némított telefonon is szóljon — **kész, fent van (0.14.3)** | valódi iPhone-on hallható |
 | 20 | Ékkövek: okosabb tipp és pontosabb pályamérés (0.15.0) — **kész, fent van (0.15.0)** | a gyártott pályák nyerési aránya a tervezett közelében van |
 | 21 | Pasziánszok: egy parti csak egyszer számít győzelemnek, akkor is, ha az automatikus felrakás indulásakor ujj van a lapon (0.15.1) — **kész, fent van (0.15.1)** | egy győzelem mind az öt játékban eggyel növeli a sorozatot |
+| 22 | Race for the Cats: macskás kártyajáték gép ellen (0.16.0): öt fázis, körönként egy vagy két akció, 102 saját rajzú lap, három erősség, mentés, statisztika, szabályleírás — **kész, fent van (0.16.0)** | 1000 gép–gép partin a lapok, az áruk és a pontok száma végig stimmel; az öt kezdőlap 47–52%-ban nyer |
 
 ## 9. Kipróbálás
 

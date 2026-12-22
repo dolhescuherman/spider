@@ -1,0 +1,138 @@
+// Race for the Cats – a lapok kinézete: kicsi (asztalon és kézben), apró (az ellenfélnél) és nagy (olvasáshoz).
+// A képességek ugyanazokkal a jelekkel íródnak ki mindenhol; a nagy lap alatt szöveggel is.
+
+import { h } from '../dom.js';
+import { CARDS, GOOD_NAMES, SIX } from './cards.js';
+import { cardArt, cardIcon, clawIcon, eyeIcon, goodIcon, heartIcon, tagIcon, tossIcon, vpIcon } from './art.js';
+
+export const PHASES = ['', 'I', 'II', 'III', 'IV', 'V'];
+const num = (n) => h('i', null, n);
+const plus = (n) => num('+' + n);
+const arrow = () => num('→');
+
+// Egy képesség jelei.
+export function powerIcons(w) {
+  const good = w.g ? goodIcon(w.g) : null;
+  if (w.f === 1) return [w.draw ? [plus(w.draw), eyeIcon()] : null, w.keep ? [plus(w.keep), cardIcon()] : null];
+  if (w.f === 2) {
+    if (w.less) return [num('−' + w.less)];
+    return w.first ? [plus(w.first), cardIcon(), num('◇')] : [num('◇'), plus(w.after), cardIcon()];
+  }
+  if (w.f === 3) {
+    if (w.less) return [num('−' + w.less), good];
+    if (w.claws) return [plus(w.claws), clawIcon(), good];
+    if (w.after) return [num('○'), plus(w.after), cardIcon()];
+    if (w.charm) return [clawIcon(), arrow(), heartIcon()];
+    return w.toss === 'claws' ? [tossIcon(), plus(3), clawIcon()] : [tossIcon(), num('○'), num('0')];
+  }
+  if (w.f === 4) {
+    if (w.trade) return [num('$'), good, plus(w.trade), cardIcon()];
+    if (w.draw) return [plus(w.draw), cardIcon()];
+    if (w.hand) return [num('1–' + w.hand), cardIcon(), arrow(), vpIcon(1)];
+    if (w.sell) return [goodIcon('*'), arrow(), num('$')];
+    return [w.n > 1 ? num(w.n) : null, goodIcon(w.eat), arrow(), w.vp ? vpIcon(w.vp) : null, w.cards ? [w.cards > 1 ? num(w.cards) : null, cardIcon()] : null, w.times > 1 ? num('×' + w.times) : null];
+  }
+  if (w.wake) return [num('+'), w.wake === '*' ? goodIcon('*') : goodIcon(w.wake, true)];
+  if (w.per) return [goodIcon(w.per), arrow(), cardIcon()];
+  if (w.kinds) return [goodIcon('d'), arrow(), cardIcon()];
+  return [plus(w.draw || w.own), cardIcon()];
+}
+
+// A lap sorai fázisonként: [fázis, jelek]. A termelő terület áruja az V. fázisba kerül.
+function lines(c) {
+  const out = c.p.filter((w) => !w.own).map((w) => [w.f, powerIcons(w)]);
+  if (c.good && !c.wind) {
+    const own = c.p.find((w) => w.own);
+    out.push([5, [goodIcon(c.good), own ? powerIcons(own) : null]]);
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
+const kind = (c) => (c.t === 'T' ? ' dev' : '') + (c.def ? ' def' : '') + (c.good ? ' g' + c.good + (c.wind ? ' nap' : '') : '');
+const cost = (c) => h('span', { class: 'rc-cost' }, h('i', null, String(c.cost)));
+const pill = ([f, icons]) => h('span', { class: 'rc-p' }, h('u', null, PHASES[f]), icons);
+const goodChip = (c) => h('span', { class: 'rc-good g' + c.good }, goodIcon(c.good));
+
+export function label(c) {
+  return c.name + ', ' + typeName(c) + ', cost ' + c.cost + ', ' + (c.six ? 'variable points' : c.vp + ' points');
+}
+
+export function typeName(c) {
+  const tag = c.tag ? { alley: 'Alley ', palace: 'Palace ', temple: 'Temple ' }[c.tag] : '';
+  if (c.t === 'T') return tag + 'Trick';
+  return tag + (c.def ? (tag ? 'defended territory' : 'Defended territory') : (tag ? 'territory' : 'Territory'));
+}
+
+export function smallCard(id, hasGood) {
+  const c = CARDS[id];
+  return h('div', { class: 'rc-c' + kind(c) },
+    h('span', { class: 'rc-art' }, cardArt(c.name, '-6 33 100 107')),
+    cost(c),
+    h('span', { class: 'rc-v' }, vpIcon(c.six ? '?' : c.vp)),
+    c.tag ? h('span', { class: 'rc-tag' }, tagIcon(c.tag)) : null,
+    hasGood ? goodChip(c) : null,
+    h('span', { class: 'rc-low' },
+      h('span', { class: 'rc-pw' }, lines(c).map(pill)),
+      h('span', { class: 'rc-nm' }, c.name)));
+}
+
+export function tinyCard(id, hasGood) {
+  const c = CARDS[id];
+  const all = lines(c);
+  return h('div', { class: 'rc-c rc-tiny' + kind(c) },
+    h('span', { class: 'rc-art' }, cardArt(c.name, '0 30 100 78')),
+    cost(c),
+    hasGood ? goodChip(c) : null,
+    h('span', { class: 'rc-pw' }, all.slice(0, 1).map(pill)));
+}
+
+export function bigCard(id) {
+  const c = CARDS[id];
+  const all = lines(c);
+  return h('div', { class: 'rc-big' + kind(c) },
+    h('div', { class: 'rc-art' }, cardArt(c.name)),
+    h('div', { class: 'rc-side' }, cost(c), vpIcon(c.six ? '?' : c.vp),
+      h('div', { class: 'rc-ladder' }, [1, 2, 3, 4, 5].map((f) => {
+        const own = all.filter((x) => x[0] === f);
+        return h('div', { class: own.length ? 'on' : null }, h('u', null, PHASES[f]), own.map((x) => h('span', null, x[1])));
+      }))),
+    c.good && c.wind ? h('span', { class: 'rc-napmark' }, goodIcon(c.good, true)) : null,
+    h('div', { class: 'rc-title' }, h('b', null, c.name), h('em', null, c.tag ? tagIcon(c.tag) : null, typeName(c))));
+}
+
+// Egy képesség szövege.
+function powerText(w, c) {
+  const n = (k, word) => k + ' ' + word + (k > 1 ? 's' : '');
+  const good = w.g ? GOOD_NAMES[w.g] : '';
+  if (w.f === 1) return [w.draw ? 'look at ' + n(w.draw, 'more card') : '', w.keep ? 'keep ' + n(w.keep, 'more card') : ''].filter(Boolean).join(', ');
+  if (w.f === 2) return w.less ? 'Tricks cost ' + w.less + ' less' : w.first ? 'draw ' + n(w.first, 'card') + ' before learning' : 'draw ' + n(w.after, 'card') + ' after you learn a Trick';
+  if (w.f === 3) {
+    if (w.less) return (good ? good + ' territories' : 'territories') + ' cost ' + w.less + ' less';
+    if (w.claws) return '+' + n(w.claws, 'Claw') + (good ? ' against ' + good + ' territories' : '');
+    if (w.after) return 'draw ' + n(w.after, 'card') + ' after you claim a territory';
+    if (w.charm) return 'you may pay for a defended territory: its defence minus 1 (not Temple)';
+    return w.toss === 'claws' ? 'toss this card: +3 Claws for one territory' : 'toss this card: claim an undefended territory for free (not Sunbeams)';
+  }
+  if (w.f === 4) {
+    if (w.trade) return 'Barter: +' + n(w.trade, 'card') + (good ? ' for ' + good : ' for any good');
+    if (w.draw) return 'draw ' + n(w.draw, 'card');
+    if (w.hand) return 'turn up to ' + w.hand + ' cards from your hand into 1 Purr each';
+    if (w.sell) return 'sell one good at its base price';
+    const what = w.eat === 'd' ? w.n + ' different goods' : w.n + ' ' + (w.eat === '*' ? 'good' : GOOD_NAMES[w.eat]);
+    return 'eat ' + what + ' for ' + [w.vp ? n(w.vp, 'Purr') : '', w.cards ? n(w.cards, 'card') : ''].filter(Boolean).join(' and ') + (w.times > 1 ? ', up to ' + w.times + ' times' : '');
+  }
+  if (w.wake) return 'a good on one napping ' + (w.wake === '*' ? '' : GOOD_NAMES[w.wake] + ' ') + 'territory';
+  if (w.per) return 'draw 1 card for each ' + GOOD_NAMES[w.per] + ' made this phase';
+  if (w.kinds) return 'draw 1 card for each kind of good made this phase';
+  if (w.own) return 'draw ' + n(w.own, 'card') + ' when this territory makes ' + GOOD_NAMES[c.good];
+  return 'draw ' + n(w.draw, 'card');
+}
+
+export function cardText(id) {
+  const c = CARDS[id];
+  const rows = c.p.map((w) => [PHASES[w.f], powerText(w, c)]);
+  if (c.good) rows.push(c.wind ? ['', 'Napping: gets ' + GOOD_NAMES[c.good] + ' when placed, later only through other powers'] : ['V', 'makes ' + GOOD_NAMES[c.good]]);
+  if (c.six) rows.push(['', 'End of the game: ' + SIX[c.six].text]);
+  rows.sort((a, b) => (a[0] ? PHASES.indexOf(a[0]) : 9) - (b[0] ? PHASES.indexOf(b[0]) : 9));
+  return h('ul', { class: 'rc-text' }, rows.map(([f, text]) => h('li', null, h('b', null, f), h('span', null, text))));
+}

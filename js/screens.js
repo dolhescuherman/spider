@@ -7,6 +7,7 @@ import { LANGUAGES, getLang, t } from './i18n.js';
 import { chessArt } from './chess/pieces.js';
 import { gemsArt } from './gems/art.js';
 import { gemsProgress } from './gems/screen.js';
+import { catsArt } from './cats/art.js';
 import { canPlaySilenced, soundChanged } from './sound.js';
 import { APP_VERSION, GAME_INFO, LEVELS, gameArt, starIcon } from './catalog.js';
 
@@ -54,6 +55,12 @@ function tile(ctx, id) {
     return tileFor(ctx, {
       id, path: 'gems', name: 'Ékkövek', tag: t('Hármas-egyezős · ★ {0} / {1}', progress.stars, progress.max),
       art: gemsArt(), saved: progress.saved,
+    });
+  }
+  if (id === 'cats') {
+    return tileFor(ctx, {
+      id, path: 'cats', name: 'Race for the Cats', tag: 'Kártyajáték gép ellen',
+      art: catsArt(), saved: store.getCatsSave(),
     });
   }
   const info = GAME_INFO[id];
@@ -187,7 +194,7 @@ function importFromFile(ctx) {
 async function clearStats(ctx) {
   const yes = await confirmDialog({
     title: 'Törlöd a statisztikát?',
-    text: 'A pasziánszok és a sakk eredményei nullázódnak. Az Ékkövek csillagai megmaradnak. Ezt nem lehet visszavonni.',
+    text: 'A pasziánszok, a sakk és a Race for the Cats eredményei nullázódnak. Az Ékkövek csillagai megmaradnak. Ezt nem lehet visszavonni.',
     ok: 'Törlés',
     danger: true,
   });
@@ -284,24 +291,24 @@ function statCard(game) {
     grid);
 }
 
-// A sakk statisztikája: gép elleni partik szintenként.
-function chessStatCard() {
+// Sakk és Race for the Cats: gép elleni partik szintenként.
+function duelStatCard(name, statsOf, current) {
   const grid = h('div', { class: 'stat-grid' });
   const show = (level) => {
-    const x = store.chessStats(level);
+    const x = statsOf(level);
     grid.replaceChildren(
       stat(String(x.won), 'Győzelmek'),
       stat(String(x.drawn), 'Döntetlenek'),
       stat(String(x.lost), 'Vereségek'));
   };
-  const current = store.chessOpts().level;
   show(current);
   return h('section', { class: 'stat-card' },
-    h('h2', null, 'Sakk'),
+    h('h2', null, name),
     seg(current, LEVELS, show),
     grid);
 }
 
 export function statsScreen(ctx) {
-  return page(ctx, 'Statisztika', GAMES.map(statCard), chessStatCard());
+  return page(ctx, 'Statisztika', GAMES.map(statCard), duelStatCard('Sakk', store.chessStats, store.chessOpts().level),
+    duelStatCard('Race for the Cats', store.catsStats, store.catsOpts().level));
 }
