@@ -12,7 +12,7 @@ import {
 import { FIRST_POINTS, GOALS, MOST_POINTS, TIE_POINTS, goalCount } from './goals.js';
 import { policy } from './ai.js';
 import { bigCard, cardText, goalMark, label, PHASES, powerIcons, smallCard, tinyCard } from './view.js';
-import { cardIcon, clawIcon, goodIcon, vpIcon } from './art.js';
+import { cardIcon, clawIcon, eyeIcon, goodIcon, tagIcon, tossIcon, vpIcon } from './art.js';
 
 const ME = 0;
 const AI = 1;
@@ -86,22 +86,30 @@ async function newGameDialog(opts) {
   return ok ? { level, picks, goals } : null;
 }
 
-function helpDialog() {
+async function helpDialog(ctx) {
   const line = (icons, text) => h('li', null, h('span', { class: 'rc-key' }, icons), h('span', null, text));
-  return modal('Symbols', h('div', { class: 'rc-help' },
+  const choice = await modal('Symbols', h('div', { class: 'rc-help' },
     h('ul', null,
       line([h('span', { class: 'rc-shape ci' }, '2'), h('span', { class: 'rc-shape de' }, '4')], 'Territory: pay the cost. Red ring: needs that many Claws, costs nothing.'),
       line([h('span', { class: 'rc-shape di' }, '3')], 'Trick: pay the cost.'),
       line([goodIcon('b'), goodIcon('r'), goodIcon('g'), goodIcon('y')], 'Fish 2, Boxes 3, Catnip 4, Sunbeams 5 cards when sold with Barter.'),
-      line(goodIcon('g', true), 'Napping territory: one good when placed, later only when woken.'),
+      line(goodIcon('g'), 'Producer (solid colour edge): makes this good at every Nap if it is empty.'),
+      line(goodIcon('g', true), 'Napping territory (striped edge): comes with one good, later only refilled by the Nap bonus or a waking power.'),
+      line(h('span', { class: 'rc-shape ci' }, '2'), 'No colour edge and no V good: this territory never gets goods.'),
       line(goodIcon('*'), 'Any good.'),
       line(vpIcon('?'), '6-cost Tricks score at the end of the game. The rule is printed on the card; on the table you see what it is worth now.'),
       line(goalMark('show'), 'Goals: three go to whoever is first (3 points), two to whoever has the most at the end (5 points). Tap the row at the top to read them.'),
       line(vpIcon('paw'), 'Purrs: victory points. 12 for each player in the pool.'),
-      line(clawIcon(true), 'Claws: your strength against defended territories.')),
-    h('p', null, 'I Prowl: look at 2, keep 1. II Learn: play a Trick. III Claim: take a territory. IV Barter sells one good, Feast doubles the Purrs you eat. V Nap: producers make goods.'),
+      line(clawIcon(true), 'Claws: your strength against defended territories.'),
+      line([h('i', null, '◇'), h('i', null, '○')], 'On a power: a Trick, a territory.'),
+      line([eyeIcon(), cardIcon()], 'Look at more cards, draw or keep a card.'),
+      line([h('i', null, '$'), goodIcon('*')], 'Sell a good for cards.'),
+      line(h('span', { class: 'rc-gm' }, tossIcon()), 'Toss this card from your table to use it.'),
+      line([tagIcon('alley'), tagIcon('palace'), tagIcon('temple')], 'Alley, Palace and Temple cards: some 6-cost Tricks and goals count them.')),
+    h('p', null, 'I Prowl: look at 2, keep 1. II Learn: play a Trick. III Claim: take a territory. IV Barter sells one good, Feast doubles the Purrs you eat; both of you eat. V Nap: empty producers make goods.'),
     h('p', null, 'The game ends after the round in which someone has 12 cards on the table or the Purrs run out. Hand limit: 10.'),
-    h('p', null, 'Hold any card to read it. With two actions, tap Learn or Claim twice to do it twice.')), [[null, 'Close', true]], 'rc-wide');
+    h('p', null, 'Hold any card to read it. With two actions, tap Learn or Claim twice to do it twice.')), [['rules', 'Full rules'], [null, 'Close', true]], 'rc-wide');
+  if (choice === 'rules') ctx.go('rules/cats');
 }
 
 // ---------- Képernyő ----------
@@ -143,7 +151,7 @@ export function catsScreen(ctx) {
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Főmenü', onclick: () => ctx.back() }, '‹'),
         h('button', { class: 'title rc-titlebtn', type: 'button', onclick: () => showMenu() }, h('b', null, 'Race for the Cats'), subEl),
         poolEl,
-        h('button', { class: 'icon-btn help', type: 'button', 'aria-label': 'Szabályok', onclick: () => helpDialog() }, '?')),
+        h('button', { class: 'icon-btn help', type: 'button', 'aria-label': 'Szabályok', onclick: () => helpDialog(ctx) }, '?')),
       goalsEl, oppWho, oppTab, midEl),
     h('div', { class: 'rc-b' }, myWho, myTab, handEl),
     goEl, offerEl);
