@@ -187,6 +187,21 @@ Hogyan készül:
 - adatok mentése fájlba és visszatöltése
 - statisztika törlése
 
+### Kinézet (0.14.0): játékasztal
+
+A felület egy játékasztal: diófa, filc, elefántcsont és sárgaréz. Három új irányból (Kártyalap, Játékasztal, Plakát) a felhasználó választotta. A rendszer a `css/style.css` elején, változókban él; a többi stíluslap ebből építkezik.
+
+- **Fa = megnyomható:** a gombok, játékcsempék és pályalapkák fából vannak, kiemelkednek (`--up`), lenyomva besüllyednek (`--in`). Ami csak mutat valamit (számlálók, beállítások doboza, választósáv), az a filcbe süllyed.
+- **Sárgaréz = a fő művelet:** képernyőnként és ablakonként egy ilyen gomb van. A kiválasztott elem, az eredmény és az értesítés elefántcsont. A törlés vörös fa, a „Mégse” csak körvonal.
+- **Asztalszín:** a filc követi a beállítást (zöld, kék, bordó, sötét), a fa mindegyiken ugyanaz. Az Ékkövekben a filc helyén sötét lila bársony van.
+- **Ablak:** filccel bélelt tálca fa keretben. A keret maga a szegély, külön elem nem kell hozzá. Fekvő nézetben szélesebb, a gombjai egy sorban állnak, így görgetés nélkül kifér.
+- **Alsó gombsor:** az asztal fa pereme.
+- **Ékkövek:** a tábla bársonnyal bélelt ékszerdoboz, minden kőnek saját mélyedése van. A „Szép!”, „Remek!”, „Pálya teljesítve!” feliratok doboz nélküli arany betűk sötét kontúrral (a felhasználó kérése).
+- **Méretek:** a gomb 48 képpont magas (az ablak fő gombja 54, fekvő nézetben a gombsor 44–46). A „?” gomb 38, de 46-os területen érinthető.
+- **Kontraszt:** a szövegek a saját helyükön legalább 4,5-szeresek (fán 6,8, sárgarézen 6,8, filcen 5,5 a leggyengébb érték).
+- Betűtípus: Optima (iPhone), Candara (Windows), Noto Sans vagy a rendszer betűje (Android); külső betűtípus nincs. A kártyalapok számai a sima rendszerbetűvel maradtak.
+- Ellenőrizve a gépen 393×852 és 852×393 méretben. Valódi telefonon még nincs kipróbálva.
+
 ## 7. Tárolt adatok (csak a telefonon)
 
 - beállítások és név
@@ -223,7 +238,8 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 13 | Ékkövek végtelen módja: gyártott, előre lejátszott pályák a 60. után — **kész, fent van (0.10.0)** | a 60. után mindig van következő pálya; a nehézség igazodik a játékoshoz |
 | 14 | Ékkövek: győzelmi sorozat, napi pálya, próbálkozások mérése — **kész, fent van (0.11.0)** | a sorozat és a napi pálya a pályaválasztó tetején látszik; a jutalomkövek megjelennek az új pályán |
 | 15 | Ékkövek: megszerezhető segítségek (kalapács, keverés, +3 lépés) — **kész, fent van (0.12.0)** | a három gomb a tábla alatt működik; csillagládából és a napi pályából lehet szerezni |
-| 16 | Ékkövek: 2×2-es egyezés és üstökös, a pályák újramérésével — **a gépen kész (0.13.0)** | négyzetből üstökös lesz és célba talál; a pályák nyerési aránya nem változott |
+| 16 | Ékkövek: 2×2-es egyezés és üstökös, a pályák újramérésével — **kész, fent van (0.13.0)** | négyzetből üstökös lesz és célba talál; a pályák nyerési aránya nem változott |
+| 17 | Új kinézet az egész appban: fa, filc és sárgaréz játékasztal; az Ékkövek ékszerdobozban; a nyitott ablak nem marad ott Vissza gombra — **kész, fent van (0.14.0)** | minden képernyő az új rendszert használja; álló és fekvő nézetben, magyarul és angolul, mind a négy asztalszínnel kifér |
 
 ## 9. Kipróbálás
 

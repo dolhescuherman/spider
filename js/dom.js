@@ -46,7 +46,7 @@ export function confirmDialog({ title, text, ok = 'Rendben', cancel = 'Mégse', 
     const close = (answer) => { back.remove(); resolve(answer); };
     const okBtn = h('button', { class: 'btn ' + (danger ? 'danger' : 'primary'), onclick: () => close(true) }, ok);
     const actions = cancel
-      ? h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => close(false) }, cancel), okBtn)
+      ? h('div', { class: 'actions' }, h('button', { class: 'btn quiet', onclick: () => close(false) }, cancel), okBtn)
       : h('div', { class: 'actions single' }, okBtn);
     const back = h('div', { class: 'modal-back', onclick: (e) => { if (e.target === back) close(false); } },
       h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },

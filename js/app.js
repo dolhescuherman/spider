@@ -10,7 +10,7 @@ import { chessScreen } from './chess/screen.js';
 import { gemsScreen } from './gems/screen.js';
 import { rulesScreen } from './rules.js';
 
-const TABLE_COLORS = { green: '#0c3f27', blue: '#11305a', red: '#4c121d', dark: '#121519' };
+const TABLE_COLORS = { green: '#0f4230', blue: '#15375f', red: '#50161f', dark: '#171a1f' };
 
 store.load();
 
@@ -29,6 +29,9 @@ function applyTheme() {
 
 store.onChange(applyTheme);
 applyTheme();
+
+// iPhone-on a gombok lenyomott állapota (:active) csak akkor látszik, ha az oldal figyeli az érintést.
+document.addEventListener('touchstart', () => {}, { passive: true });
 
 // ---------- Képernyők ----------
 
@@ -75,6 +78,8 @@ let shown = null;      // az a cím, amelyik éppen ki van rajzolva
 function render() {
   // Az előző képernyő rendet rak maga után (a játék ilyenkor menti az állást).
   if (current && current.cleanup) current.cleanup();
+  // A nyitva maradt ablak az előző képernyőhöz tartozott (pl. a telefon Vissza gombja), ne lógjon rá a következőre.
+  for (const back of document.querySelectorAll('#overlay .modal-back')) back.remove();
   const { name, arg } = currentRoute();
   let screen;
   if (name === 'settings') screen = settingsScreen(ctx);

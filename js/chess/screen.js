@@ -108,7 +108,7 @@ function newChessDialog({ warn, opts }) {
         aiBox,
         twoBox,
         h('div', { class: 'actions' },
-          h('button', { class: 'btn', type: 'button', onclick: () => close(null) }, 'Mégse'),
+          h('button', { class: 'btn quiet', type: 'button', onclick: () => close(null) }, 'Mégse'),
           h('button', { class: 'btn primary', type: 'button', onclick: () => close({ mode, level, color, autoFlip }) }, 'Indítás'))));
     overlay().append(back);
   });

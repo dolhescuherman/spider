@@ -44,7 +44,7 @@ function tile(ctx, game) {
 // A sakk csempéje a pasziánszok után áll (kedvencnek nem jelölhető, mindig ugyanott van).
 function chessTile(ctx) {
   return h('div', { class: 'tile-wrap' },
-    h('button', { class: 'tile', type: 'button', onclick: () => ctx.go('chess') },
+    h('button', { class: 'tile t-chess', type: 'button', onclick: () => ctx.go('chess') },
       chessArt(),
       h('span', null,
         h('span', { class: 'name' }, 'Sakk'),
@@ -56,7 +56,7 @@ function chessTile(ctx) {
 function gemsTile(ctx) {
   const progress = gemsProgress();
   return h('div', { class: 'tile-wrap' },
-    h('button', { class: 'tile', type: 'button', onclick: () => ctx.go('gems') },
+    h('button', { class: 'tile t-gems', type: 'button', onclick: () => ctx.go('gems') },
       gemsArt(),
       h('span', null,
         h('span', { class: 'name' }, 'Ékkövek'),

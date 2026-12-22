@@ -68,7 +68,7 @@ function newGameDialog({ gameId, warn, range }) {
           number
             ? h('div', { class: 'pick' }, number, h('button', { class: 'btn', type: 'button', onclick: pick }, 'Ez a szám'))
             : null,
-          h('button', { class: 'btn wide', type: 'button', onclick: () => close(null) }, 'Mégse'))));
+          h('button', { class: 'btn quiet wide', type: 'button', onclick: () => close(null) }, 'Mégse'))));
     document.getElementById('overlay').append(back);
   });
 }
