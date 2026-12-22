@@ -33,7 +33,8 @@ export function feedback(kind, settings, n = 0) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     if (!audio) audio = new Ctx();
-    if (audio.state === 'suspended') audio.resume();
+    // iPhone-on hívás vagy zárolás után „interrupted” az állapot, abból is vissza kell hozni.
+    if (audio.state !== 'running') audio.resume().catch(() => {});
     SOUNDS[kind](n);
   } catch { /* hang nélkül is játszható */ }
 }

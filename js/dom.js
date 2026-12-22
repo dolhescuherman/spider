@@ -62,11 +62,12 @@ export function alertDialog(title, text) {
   return confirmDialog({ title, text, ok: 'Rendben', cancel: null });
 }
 
-// Alsó értesítősáv egy gombbal. A visszaadott függvény eltünteti.
-export function toast(text, actionLabel, onAction) {
+// Alsó értesítősáv egy gombbal, és ha kell, egy elhalasztó × gombbal. A visszaadott függvény eltünteti.
+export function toast(text, actionLabel, onAction, laterLabel) {
   const el = h('div', { class: 'toast', role: 'status' },
     h('span', null, text),
-    actionLabel ? h('button', { class: 'btn primary', onclick: () => { el.remove(); onAction(); } }, actionLabel) : null);
+    actionLabel ? h('button', { class: 'btn primary', onclick: () => { el.remove(); onAction(); } }, actionLabel) : null,
+    laterLabel ? h('button', { class: 'later', type: 'button', 'aria-label': laterLabel, onclick: () => el.remove() }, '×') : null);
   overlay().append(el);
   return () => el.remove();
 }

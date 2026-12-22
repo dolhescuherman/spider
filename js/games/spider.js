@@ -80,7 +80,9 @@ function anyLegal(P) {
   return TABLEAU.some((from) => P[from].length && TABLEAU.some((to) => {
     if (to === from) return false;
     const t = top(P[to]);
-    return t ? t.up && t.r === top(P[from]).r + 1 : P[from].length > 1;
+    if (!t) return P[from].length > 1;
+    // Nemcsak a legfelső lap vihető, hanem a mozdítható sor bármelyik lapja a rajta lévőkkel együtt.
+    return t.up && P[from].slice(runStart(P[from])).some((card) => t.r === card.r + 1);
   }));
 }
 

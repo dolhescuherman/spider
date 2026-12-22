@@ -8,9 +8,11 @@ import { h } from './dom.js';
 import { cardEl, cardInfo, makeCards, shuffle, rng } from './cards.js';
 
 const UP_GAP = 0.44;     // felfordított lapok távolsága egy oszlopban (a lapszélesség arányában)
+const UP_GAP_BIG = 0.53; // ugyanez „Nagy számok” mellett, hogy a szám ne lógjon a következő lap alá
 const DOWN_GAP = 0.17;   // lefordított lapok távolsága
 const DRAG_START = 7;    // ennyi képpont elmozdulás után számít húzásnak a koppintás
 const UNDO_LIMIT = 300;
+const DOUBLE_TAP = 260;  // ennyi ideig (ms) ugyanott a második koppintás még az elsőhöz tartozik
 const SLOT_MARK = { found: 'A', stock: '↻', king: 'K' };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -36,6 +38,8 @@ export class Board {
     this.won = false;
     this.busy = false;
     this.ptr = null;
+    this.dead = false;        // igaz, ha a helyét már másik parti vagy képernyő vette át
+    this.lastTap = null;      // az utolsó koppintás, ami lapot mozgatott
     this.zTimer = 0;
     this.hintTimer = 0;
     this.selected = null;     // kijelölt pakli neve (pl. a Piramisban a pár első lapja)
@@ -57,6 +61,7 @@ export class Board {
   }
 
   destroy() {
+    this.dead = true;
     this.resizer.disconnect();
     clearTimeout(this.zTimer);
     clearTimeout(this.hintTimer);
@@ -129,7 +134,7 @@ export class Board {
   }
 
   toSave() {
-    return { v: 1, seed: this.seed, options: this.options, cur: this.serialize(), undo: this.undoStack.slice(-100) };
+    return { v: 1, seed: this.seed, options: this.options, cur: this.serialize(), undo: this.undoStack };
   }
 
   // Igaz, ha a mentett parti betölthető volt.
@@ -146,7 +151,7 @@ export class Board {
       this.layout(false);
       this.hooks.onChange();
       // Ha a parti automatikus befejezés közben szakadt meg, innen folytatja.
-      setTimeout(() => { if (!this.busy && !this.won && this.root.isConnected) this.afterChange(); }, 400);
+      setTimeout(() => { if (!this.dead && !this.busy && !this.won && this.root.isConnected) this.afterChange(); }, 400);
       return true;
     } catch {
       return false;
@@ -219,7 +224,7 @@ export class Board {
   // Egy pakli lapjainak helye. Ha az oszlop nem fér ki, a lapok közelebb csúsznak egymáshoz.
   spots(spec, cards, L, H) {
     if (spec.fan === 'down') {
-      let up = L.cw * UP_GAP;
+      let up = L.cw * (this.settings.bigCards ? UP_GAP_BIG : UP_GAP);
       let down = L.cw * DOWN_GAP;
       let total = 0;
       for (let i = 0; i < cards.length - 1; i++) total += cards[i].up ? up : down;
@@ -254,6 +259,10 @@ export class Board {
     const hit = this.locate(event.target);
     if (!hit) return;
     event.preventDefault();
+    // Dupla koppintás: a második már az alatta felbukkanó lapot érné, ezért nem számít (a talon lapozható gyorsan).
+    const tap = this.lastTap;
+    if (tap && hit.pile !== 'stock' && performance.now() - tap.time < DOUBLE_TAP
+      && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 24) return;
     this.clearHint();
     this.ptr = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, hit, drag: null };
     try { this.root.setPointerCapture(event.pointerId); } catch { /* nem minden böngésző engedi */ }
@@ -301,7 +310,9 @@ export class Board {
       if (to) this.doMove(p.hit.pile, p.hit.i, to);
       else this.layout(true, p.drag.ids);
     } else {
+      const moves = this.moves;
       this.tap(p.hit);
+      this.lastTap = this.moves > moves ? { time: performance.now(), x: p.x, y: p.y } : null;
     }
   }
 
@@ -318,7 +329,8 @@ export class Board {
     const ax = p.drag.base[0].x + p.dx;
     const ay = p.drag.base[0].y + p.dy;
     let best = null;
-    let bestArea = 0;
+    // Ha a lap még inkább a saját helye fölött van, akkor oda tették vissza: az nem lépés.
+    let bestArea = Math.max(0, cw - Math.abs(p.dx)) * Math.max(0, ch - Math.abs(p.dy));
     for (const [name, g] of this.geo) {
       if (name === p.hit.pile) continue;
       if (!this.game.canDrop(this.state, p.hit.pile, p.hit.i, name, this.options)) continue;
@@ -406,14 +418,14 @@ export class Board {
 
   finish() {
     this.won = true;
-    setTimeout(() => this.hooks.onWin(), this.animMs + 150);
+    this.hooks.onWin(this.animMs + 150);   // ennyi idő kell, míg az utolsó lap is a helyére ér
   }
 
   // Ha már csak felrakni kell a lapokat, a motor magától befejezi a partit.
   async runAuto() {
     this.busy = true;
     let step = this.game.auto(this.state, this.options);
-    while (step && this.root.isConnected) {
+    while (step && !this.dead && this.root.isConnected) {
       const ids = this.state.piles[step.from].slice(step.i).map((c) => c.id);
       this.score = Math.max(0, this.score + (this.game.move(this.state, step.from, step.i, step.to, this.options) || 0));
       this.moves += 1;
@@ -422,8 +434,11 @@ export class Board {
       await sleep(Math.max(60, this.animMs * 0.45));
       step = this.game.auto(this.state, this.options);
     }
+    if (this.dead) return;
     this.busy = false;
-    if (this.game.won(this.state)) this.finish();
+    if (this.game.won(this.state)) { this.finish(); return; }
+    this.hooks.onChange();       // a Visszavonás gomb újra használható
+    if (this.game.stuck && this.game.stuck(this.state, this.options)) this.hooks.onStuck();
   }
 
   undo() {

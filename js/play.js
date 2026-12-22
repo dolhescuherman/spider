@@ -10,6 +10,7 @@ import { Board } from './board.js';
 import { installSuitSprite, newSeed } from './cards.js';
 import { feedback } from './sound.js';
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const RECORD_NAMES = { time: 'legjobb idő', moves: 'legkevesebb lépés', score: 'legjobb pontszám' };
 
 function resultDialog({ time, moves, score, records, level }) {
@@ -135,7 +136,7 @@ export function playScreen(ctx, gameId) {
       onChange: () => { hideToast(); refresh(); persist(); },
       onFeedback: (kind) => feedback(kind, settings),
       onStuck: () => {
-        closeToast = toast('Úgy tűnik, nincs több lépés.', 'Új játék', () => { closeToast = null; askNewGame(); });
+        closeToast = toast('Úgy tűnik, nincs több lépés.', 'Új játék', () => { closeToast = null; askNewGame(); }, 'Később');
       },
       onMessage: (text) => {
         hideToast();
@@ -143,7 +144,7 @@ export function playScreen(ctx, gameId) {
         closeToast = close;
         setTimeout(() => { if (closeToast === close) hideToast(); }, 2600);
       },
-      onWin: () => finish(),
+      onWin: (delay) => finish(delay),
     });
   }
 
@@ -156,7 +157,9 @@ export function playScreen(ctx, gameId) {
   // seed: a leosztás száma; ha nincs megadva, véletlen. A fokozat mindig a most beállított.
   function newGame(countLoss, seed = null) {
     if (countLoss && inProgress()) {
-      store.recordResult(gameId, levelOf(), { won: false, time: elapsed, moves: board.moves, score: scoreOf() });
+      // Ahol a parti kezdőponttal indul (Spider), ott a feladott parti pontja nem lehet rekord.
+      const score = board.state.x.startScore ? undefined : scoreOf();
+      store.recordResult(gameId, levelOf(), { won: false, time: elapsed, moves: board.moves, score });
     }
     elapsed = 0;
     start(levelOptions(gameId, store.gameLevel(gameId)));
@@ -164,6 +167,7 @@ export function playScreen(ctx, gameId) {
   }
 
   async function askNewGame() {
+    if (board.busy) return;     // automatikus felrakás közben még nem dőlt el a parti
     const choice = await newGameDialog({ gameId, warn: inProgress(), range: game.seedRange });
     if (!choice || !screen.isConnected) return;
     newGame(true, choice.same ? board.seed : choice.seed);
@@ -171,15 +175,23 @@ export function playScreen(ctx, gameId) {
 
   // A tipp csak biztosan hasznos lépést mutat; ha ilyet nem talál, az még nem jelenti, hogy vége a partinak.
   function showHint() {
+    if (board.busy || board.won) return;     // éppen magától rakja fel a lapokat
     if (!board.showHint()) board.hooks.onMessage('Most nem találok biztosan jó lépést.');
   }
 
-  async function finish() {
+  // A győzelem azonnal bekerül a statisztikába; az ablak megvárja, míg az utolsó lap is a helyére ér.
+  async function finish(delay) {
+    const wonBoard = board;
     const result = { won: true, time: Math.floor(elapsed), moves: board.moves, score: scoreOf() };
     const records = store.recordResult(gameId, levelOf(), result);
     store.clearSave(gameId);
+    const level = LEVEL_NAMES[levelOf()];
+    refresh();
+    await sleep(delay);
+    if (board !== wonBoard || !screen.isConnected) return;
+    for (const open of document.querySelectorAll('#overlay .modal-back')) open.remove();
     feedback('win', settings);
-    const answer = await resultDialog({ ...result, records, level: LEVEL_NAMES[levelOf()] });
+    const answer = await resultDialog({ ...result, records, level });
     if (!screen.isConnected) return;
     if (answer === 'new') newGame(false);
     else ctx.back();

@@ -58,7 +58,7 @@ icons/                  192 és 512 px ikon, iPhone ikon
 
 ## 4. Képernyők
 
-1. **Főmenü** – az öt pasziánsz csempéje, elöl a kedvencek, a végén a Sakk; mindegyiken „Folytatás”, ha van félbehagyott parti.
+1. **Főmenü** – mind a hét játék csempéje (öt pasziánsz, Sakk, Ékkövek), bármelyik kedvencnek jelölhető, és a kedvencek állnak elöl; mindegyiken „Folytatás”, ha van félbehagyott parti.
 2. **Játékasztal** – felül a játék neve és a fokozat, idő, lépésszám, pontszám, és egy „?” gomb az adott játék szabályaihoz; alul Új játék (itt választható a fokozat is), Visszavonás, Tipp.
 3. **Beállítások** – lásd 6. pont.
 4. **Statisztika és rekordok** – játékonként és fokozatonként, a rekordok mellett a napjukkal.
@@ -201,7 +201,7 @@ A felület egy játékasztal: diófa, filc, elefántcsont és sárgaréz. Három
 - **Kontraszt:** a szövegek a saját helyükön legalább 4,5-szeresek (fán 6,8, sárgarézen 6,8, filcen 5,5 a leggyengébb érték).
 - Betűtípus: Optima (iPhone), Candara (Windows), Noto Sans vagy a rendszer betűje (Android); külső betűtípus nincs. A kártyalapok számai a sima rendszerbetűvel maradtak.
 - Ellenőrizve a gépen 393×852 és 852×393 méretben. Valódi telefonon még nincs kipróbálva.
-- **iPhone, telepített app (0.14.1):** friss iOS-en a rendszer homályos sávja kb. 20 képponttal az állapotsor alá lóg (WebKit 301994), ezért a fejléc 22 képponttal lejjebb kezdődik (előtte 40 volt). Az alsó fa perem csak a rendszer sávjáig ér, a főmenü tömörebb, így görgetés nélkül kifér. A gépen utánzott szélekkel ellenőrizve; valódi iPhone-on még nem.
+- **iPhone, telepített app (0.14.1):** friss iOS-en a rendszer homályos sávja kb. 28 képponttal az állapotsor alá lóg (WebKit 301994), ezért a fejléc 30 képponttal lejjebb kezdődik (0.14.2; a mérték a felhasználó iPhone-képéről van). Az alsó fa perem csak a rendszer sávjáig ér, a főmenü tömörebb, így görgetés nélkül kifér. A gépen utánzott szélekkel ellenőrizve; valódi iPhone-on még nem.
 
 ## 7. Tárolt adatok (csak a telefonon)
 
@@ -241,6 +241,7 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 15 | Ékkövek: megszerezhető segítségek (kalapács, keverés, +3 lépés) — **kész, fent van (0.12.0)** | a három gomb a tábla alatt működik; csillagládából és a napi pályából lehet szerezni |
 | 16 | Ékkövek: 2×2-es egyezés és üstökös, a pályák újramérésével — **kész, fent van (0.13.0)** | négyzetből üstökös lesz és célba talál; a pályák nyerési aránya nem változott |
 | 17 | Új kinézet az egész appban: fa, filc és sárgaréz játékasztal; az Ékkövek ékszerdobozban; a nyitott ablak nem marad ott Vissza gombra — **kész, fent van (0.14.0)** | minden képernyő az új rendszert használja; álló és fekvő nézetben, magyarul és angolul, mind a négy asztalszínnel kifér |
+| 18 | Átnézés hibákra az egész appban (0.14.2): mind a hét játék kedvencnek jelölhető; a napi pálya külön mentési helyet kapott; nincs hamis győzelem automata befejezés közben; pontosabb elakadás-jelzés; dupla koppintás-védelem; sakkban a gyalogátváltozás ablaka nem záródik be magától — **kész, fent van (0.14.2)** | minden javítás kipróbálva a gépen; a régi mentések megmaradnak |
 
 ## 9. Kipróbálás
 

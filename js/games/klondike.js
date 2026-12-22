@@ -77,6 +77,41 @@ function findMove(P) {
   return null;
 }
 
+// A talonnak azok a lapjai, amik lapozással valóban felülre kerülhetnek. Hármas húzásnál ez csak minden harmadik.
+function reachable(P, state, options) {
+  const all = [...P.waste, ...[...P.stock].reverse()];
+  const step = options.draw === 3 ? 3 : 1;
+  const out = new Set();
+  const walk = (from) => {
+    for (let i = from + step; i < all.length; i += step) out.add(all[i]);
+    if (all.length) out.add(all[all.length - 1]);
+  };
+  if (P.stock.length) walk(P.waste.length - 1);
+  if (canRecycle(state, options)) walk(-1);
+  return [...out];
+}
+
+// Kerülő lépés: önmagában nem hasznos, de utána egy másik lap letehető. Vagy egy gyűjtőből visszavett lap,
+// vagy egy sor alja, ami alól így szabad lesz egy lap.
+function sideStep(P, cards) {
+  const others = [...cards, ...TABLEAU.map((name) => P[name][firstUp(P[name])])];
+  if (P.waste.length) others.push(top(P.waste));
+  const useful = (base) => others.some((c) => c && isRed(c) !== isRed(base) && c.r === base.r - 1);
+  for (const name of FOUND) {
+    const card = top(P[name]);
+    const to = card && tableauFor(P, card, null, false);
+    if (to && useful(card)) return { from: name, i: P[name].length - 1, to };
+  }
+  for (const name of TABLEAU) {
+    const column = P[name];
+    for (let i = firstUp(column) + 1; i < column.length; i++) {
+      const to = tableauFor(P, column[i], name, false);
+      if (to && useful(column[i - 1])) return { from: name, i, to };
+    }
+  }
+  return null;
+}
+
 export default {
   id: 'klondike',
 
@@ -156,7 +191,7 @@ export default {
     if (from === to) return false;
     const P = state.piles;
     const card = P[from][i];
-    if (isFound(to)) return i === P[from].length - 1 && fitsFound(P[to], card);
+    if (isFound(to)) return !isFound(from) && i === P[from].length - 1 && fitsFound(P[to], card);
     if (isTableau(to)) return fitsTableau(P[to], card);
     return false;
   },
@@ -216,17 +251,15 @@ export default {
 
   hint(state, options) {
     const P = state.piles;
-    const more = P.stock.length || (P.waste.length && canRecycle(state, options));
-    return findMove(P) || (more ? { pile: 'stock' } : null);
+    const cards = reachable(P, state, options);
+    if (findMove(P)) return findMove(P);
+    if (cards.some((card) => foundFor(P, card) || tableauFor(P, card, null, true))) return { pile: 'stock' };
+    return sideStep(P, cards);
   },
 
-  // Elakadt a játék, ha nincs hasznos lépés, és a talon még elérhető lapjai közül sem tehető le egy sem.
-  stuck(state, options) {
-    const P = state.piles;
-    if (findMove(P)) return false;
-    const reachable = canRecycle(state, options) ? [...P.stock, ...P.waste] : P.stock;
-    return !reachable.some((card) => foundFor(P, card) || tableauFor(P, card, null, true));
-  },
+  // Elakadt a játék, ha nincs hasznos lépés, a talon még elérhető lapjai közül sem tehető le egy sem,
+  // és kerülő lépéssel sem lehet továbbjutni.
+  stuck(state, options) { return !this.hint(state, options); },
 
   won(state) {
     return FOUND.every((f) => state.piles[f].length === 13);

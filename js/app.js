@@ -36,6 +36,7 @@ document.addEventListener('touchstart', () => {}, { passive: true });
 // ---------- Képernyők ----------
 
 let installEvent = null;
+let goingBack = false;
 
 const ctx = {
   // Az appon belüli lépést megjelöljük, így a Vissza gomb (a telefoné is) mindig jó helyre visz.
@@ -45,17 +46,29 @@ const ctx = {
     render();
   },
   back() {
-    if (history.state && history.state.inside) { history.back(); return; }
+    if (goingBack) return;            // dupla koppintás: csak egyet lépünk vissza
+    if (history.state && history.state.inside) {
+      goingBack = true;
+      setTimeout(() => { goingBack = false; }, 600);
+      history.back();
+      return;
+    }
     history.replaceState(null, '', '#/');
     render();
   },
-  rerender() { render(); },
+  // Ugyanaz a képernyő újrarajzolva: a görgetés ott marad, ahol volt.
+  rerender() {
+    const top = (document.querySelector('#app .scroll') || {}).scrollTop || 0;
+    render();
+    const scroll = document.querySelector('#app .scroll');
+    if (scroll) scroll.scrollTop = top;
+  },
   install: {
     get canPrompt() { return installEvent !== null; },
     get isStandalone() {
       return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     },
-    get isIos() { return /iphone|ipad|ipod/i.test(navigator.userAgent); },
+    get isIos() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1); },
     async prompt() {
       if (!installEvent) return;
       const event = installEvent;
@@ -90,6 +103,7 @@ function render() {
   else if (name === 'rules') screen = rulesScreen(ctx, arg);
   else screen = menuScreen(ctx);
   current = screen;
+  goingBack = false;
   shown = location.hash;
   document.getElementById('app').replaceChildren(screen);
 }
@@ -117,12 +131,15 @@ if (ctx.install.isStandalone) store.requestPersistence();
 
 // ---------- Offline működés és frissítés ----------
 
+let closeOffer = null;   // egyszerre csak egy frissítési sáv látszódjon
+
 function offerUpdate(registration) {
-  toast('Új verzió érhető el', 'Frissítés', () => {
+  if (closeOffer) closeOffer();
+  closeOffer = toast('Új verzió érhető el', 'Frissítés', () => {
     if (!registration.waiting) { location.reload(); return; }
     navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
     registration.waiting.postMessage('skipWaiting');
-  });
+  }, 'Később');
 }
 
 async function startServiceWorker() {

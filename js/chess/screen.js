@@ -117,7 +117,13 @@ function newChessDialog({ warn, opts }) {
 // Gyalogátváltozás: melyik bábu legyen. Az ablak mellé koppintva a lépés elmarad (null).
 function promotionDialog(white) {
   return new Promise((resolve) => {
-    const close = (answer) => { back.remove(); resolve(answer); };
+    // Telefonon a mezőre koppintás „click” jelzése már erre az ablakra érkezne, és rögtön bezárná vagy választana.
+    const opened = performance.now();
+    const close = (answer) => {
+      if (performance.now() - opened < 350) return;
+      back.remove();
+      resolve(answer);
+    };
     const names = { [QUEEN]: 'Vezér', [ROOK]: 'Bástya', [BISHOP]: 'Futó', [KNIGHT]: 'Huszár' };
     const back = h('div', { class: 'modal-back', onclick: (e) => { if (e.target === back) close(null); } },
       h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Melyik bábu legyen?' },
@@ -178,7 +184,7 @@ export function chessScreen(ctx) {
 
   const titleEl = h('b', null, 'Sakk');
   const subEl = h('small', null, '');
-  const statusEl = h('span', null, '');
+  const statusEl = h('span', { role: 'status' }, '');
   const boardEl = h('div', { class: 'chess-board', role: 'img', 'aria-label': 'Sakktábla' });
   boardEl.dataset.anim = settings.anim;
   const movesEl = h('div', { class: 'chess-moves' });
@@ -186,7 +192,7 @@ export function chessScreen(ctx) {
   const newBtn = h('button', { class: 'btn', type: 'button', onclick: () => askNew() }, 'Új játék');
   const undoBtn = h('button', { class: 'btn', type: 'button', onclick: () => undo() }, 'Visszavonás');
   const hintBtn = h('button', { class: 'btn', type: 'button', onclick: () => showHint() }, 'Tipp');
-  const flipBtn = h('button', { class: 'btn', type: 'button', onclick: () => { flipped = !flipped; layoutBoard(false); } }, 'Fordít');
+  const flipBtn = h('button', { class: 'btn', type: 'button', onclick: () => { if (!ptr) { flipped = !flipped; layoutBoard(false); } } }, 'Fordít');
 
   const screen = h('div', { class: 'screen game chess' },
     h('header', { class: 'hud' },
@@ -360,7 +366,13 @@ export function chessScreen(ctx) {
     if (over) { finish(); return; }
     if (opts.mode === 'two' && opts.autoFlip && flipped !== (game.turn === BLACK)) {
       const my = token;
-      setTimeout(() => { if (my === token && screen.isConnected) { flipped = game.turn === BLACK; layoutBoard(true); } }, 450);
+      const turnBoard = () => {
+        if (my !== token || !screen.isConnected) return;
+        if (ptr) { setTimeout(turnBoard, 150); return; }   // húzás közben nem fordul el a tábla az ujj alatt
+        flipped = game.turn === BLACK;
+        layoutBoard(true);
+      };
+      setTimeout(turnBoard, 450);
     }
     if (opts.mode === 'ai' && game.turn !== human) askAi();
   }
@@ -436,7 +448,7 @@ export function chessScreen(ctx) {
   function undo() {
     if (over || !canUndo()) return;
     const count = opts.mode === 'ai' && game.turn === human ? 2 : 1;
-    if (thinking) { thinker.stop(); thinking = false; }
+    if (thinking || hinting) { thinker.stop(); thinking = false; hinting = false; }
     token++;
     for (let i = 0; i < count && moves.length; i++) { game.unmake(); moves.pop(); sans.pop(); }
     if (opts.mode === 'two' && opts.autoFlip) flipped = game.turn === BLACK;
@@ -451,6 +463,7 @@ export function chessScreen(ctx) {
     thinker.stop();
     token++;
     thinking = false;
+    hinting = false;
     opts = { ...next };
     store.setChessOpts(opts);
     game.reset();
@@ -487,6 +500,7 @@ export function chessScreen(ctx) {
     const my = token;
     await sleep(650);
     if (my !== token || !screen.isConnected) return;
+    for (const open of overlay().querySelectorAll('.modal-back')) open.remove();   // pl. a közben megnyitott Új parti ablak
     const answer = await endDialog({ title, text: END_TEXT[over.type] });
     if (!screen.isConnected) return;
     if (answer === 'new') askNew();
@@ -536,16 +550,14 @@ export function chessScreen(ctx) {
     const sq = squareAt(event.clientX, event.clientY);
     if (sq < 0) return;
     event.preventDefault();
-    clearHint();
+    if (hintMove) { clearHint(); marks(); }
     const piece = game.b[sq];
     const own = piece !== 0 && (piece & 8) === game.turn;
     // Kijelölt király után a saját bástyára koppintás sánc (ha szabályos); húzásnál a bástya lép.
     const castle = own ? castleWith(selected, sq) : 0;
     ptr = { id: event.pointerId, x: event.clientX, y: event.clientY, sq, own, wasSelected: selected === sq, drag: false, castle };
-    if (own) {
-      if (!castle) select(sq);
-      try { boardEl.setPointerCapture(event.pointerId); } catch { /* nem minden böngésző engedi */ }
-    }
+    if (own && !castle) select(sq);
+    try { boardEl.setPointerCapture(event.pointerId); } catch { /* nem minden böngésző engedi */ }
   });
 
   boardEl.addEventListener('pointermove', (event) => {
@@ -596,6 +608,9 @@ export function chessScreen(ctx) {
     const size = Math.max(160, Math.min(720, Math.floor(Math.min(w, hgt) / 8) * 8));
     boardEl.style.width = size + 'px';
     boardEl.style.height = size + 'px';
+    // Megnyitáskor és elforgatás után a lépéslista vége látszódjon.
+    movesEl.scrollLeft = movesEl.scrollWidth;
+    movesEl.scrollTop = movesEl.scrollHeight;
   });
   resizer.observe(areaEl);
 

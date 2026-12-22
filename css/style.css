@@ -87,11 +87,11 @@ html, body {
   html, body { height: 100vh; }
 }
 
-/* Telepített app iPhone-on, állva: a rendszer homályos sávja kb. 20 képponttal az állapotsor alá lóg (WebKit 301994-es hiba),
+/* Telepített app iPhone-on, állva: a rendszer homályos sávja kb. 28 képponttal az állapotsor alá lóg (WebKit 301994-es hiba),
    ezért a fejléc ennyivel lejjebb kezdődik. Ahol a rendszer nem ad felső margót, ott eltolás sem kell. */
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone) and (orientation: portrait) {
-    :root { --safe-t: calc(env(safe-area-inset-top, 0px) + min(22px, env(safe-area-inset-top, 0px))); }
+    :root { --safe-t: calc(env(safe-area-inset-top, 0px) + min(30px, env(safe-area-inset-top, 0px))); }
   }
 }
 
@@ -279,6 +279,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   align-items: center;
   gap: 14px;
   width: 100%;
+  height: 100%;              /* fekvő nézetben az egymás melletti csempék egyforma magasak */
   min-height: 78px;
   padding: 9px 56px 9px 10px;
   text-align: left;
@@ -290,7 +291,6 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   transition: transform 70ms ease-out, box-shadow 70ms ease-out;
 }
 .tile:active { transform: translateY(1px); box-shadow: var(--in); }
-.t-chess, .t-gems { padding-right: 14px; }
 
 .tile .art {
   flex: none;
@@ -337,7 +337,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .menu-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
 .menu-actions .btn { padding: 6px 4px; font-size: 0.97rem; }
 
-.hint {
+.install-hint {
   margin-top: 18px;
   padding: 14px 16px;
   border-radius: var(--r-l);
@@ -346,8 +346,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   color: var(--ink-dim);
   font-size: 0.95rem;
 }
-.hint strong { color: var(--ink); }
-.hint .btn { margin-top: 12px; }
+.install-hint strong { color: var(--ink); }
+.install-hint .btn { margin-top: 12px; }
 
 .version { margin: 20px 0 0; text-align: center; color: var(--ink-faint); font-size: 0.82rem; }
 
@@ -539,6 +539,12 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .toast span { flex: 1; padding-right: 8px; }
 .toast .btn { min-height: 44px; padding: 4px 16px; }
+/* Játék közben, állva a gombsor fölött áll, hogy a Visszavonás elérhető maradjon. */
+@media (orientation: portrait) {
+  #app:has(> .game) ~ #overlay .toast { bottom: calc(71px + max(12px, var(--safe-b))); }
+}
+/* Elhalasztás: az értesítés nem takarhatja tartósan a gombokat. */
+.toast .later { flex: none; width: 44px; height: 44px; margin-left: -6px; font-family: var(--font-plain); font-size: 1.5rem; line-height: 1; }
 @keyframes toast-in {
   0% { transform: translateY(24px); opacity: 0; }
   100% { transform: translateY(0); opacity: 1; }

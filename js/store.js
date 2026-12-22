@@ -3,6 +3,8 @@
 const KEY = 'pasziansz.v1';
 
 export const GAMES = ['klondike', 'spider', 'freecell', 'pyramid', 'tripeaks'];
+// A főmenü csempéi: mind kedvencnek jelölhető.
+export const MENU = [...GAMES, 'chess', 'gems'];
 export const LEVEL_IDS = ['easy', 'medium', 'hard'];
 
 function defaults() {
@@ -42,7 +44,7 @@ function defaults() {
     },
     // Ékkövek: pályánként a legjobb eredmény (csillagok, pontszám) és a félbehagyott pálya.
     gems: {
-      levels: {}, save: null, gen: {}, adj: 0, fails: { n: 0, count: 0 },
+      levels: {}, save: null, saveDaily: null, gen: {}, adj: 0, fails: { n: 0, count: 0 },
       tries: {}, open: 0, streak: { now: 0, best: 0 },
       daily: { days: {}, now: 0, best: 0, last: 0, gen: null },
       boost: { hammer: 1, shuffle: 1, moves: 1 }, chest: 0, comet: false,
@@ -67,6 +69,7 @@ export function emptyStats() {
 function isObj(x) { return x !== null && typeof x === 'object' && !Array.isArray(x); }
 
 const MAX_LEVEL = 99999;   // az Ékkövek pályaszámának felső határa (a végtelen mód miatt bőven mérve)
+const DAILY_N = 1000000;    // ettől a számtól a pálya napi pálya (ugyanaz, mint az endless.js DAILY_BASE értéke)
 const GEN_KEEP = 240;      // ennyi legyártott pálya adata marad eltárolva
 const DAYS_KEEP = 120;     // ennyi nap napi eredménye marad meg
 
@@ -75,7 +78,7 @@ function merge(base, extra) {
   if (!isObj(extra)) return base;
   for (const k of Object.keys(extra)) {
     if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
-    if (isObj(base[k]) && isObj(extra[k])) merge(base[k], extra[k]);
+    if (isObj(base[k])) merge(base[k], extra[k]);   // ha itt nem objektum jön (sérült mentés), marad az alapérték
     else if (extra[k] !== undefined) base[k] = extra[k];
   }
   return base;
@@ -84,7 +87,7 @@ function merge(base, extra) {
 function clean(data) {
   const d = merge(defaults(), data);
   d.v = 1;
-  d.favorites = Array.isArray(d.favorites) ? d.favorites.filter((g) => GAMES.includes(g)) : [];
+  d.favorites = Array.isArray(d.favorites) ? [...new Set(d.favorites)].filter((g) => MENU.includes(g)) : [];
   if (!GAMES.includes(d.lastGame)) d.lastGame = null;
   d.settings.name = String(d.settings.name || '').slice(0, 24);
   d.settings.lang = d.settings.lang === 'en' ? 'en' : 'hu';
@@ -99,7 +102,13 @@ function clean(data) {
     const byLevel = typeof old.played === 'number' ? { easy: old } : old;
     d.stats[g] = {};
     for (const level of LEVEL_IDS) {
-      if (isObj(byLevel[level])) d.stats[g][level] = merge(emptyStats(), byLevel[level]);
+      if (!isObj(byLevel[level])) continue;
+      const st = merge(emptyStats(), byLevel[level]);
+      // A 0.14.1 előtti hibából maradt hamis rekordok: 0 lépéses vagy 0:00-s győzelem, és feladott Spider pontja.
+      if (st.bestMoves === 0) { st.bestMoves = null; st.bestMovesDate = null; }
+      if (st.bestTime === 0) { st.bestTime = null; st.bestTimeDate = null; }
+      if (g === 'spider' && !st.won) { st.bestScore = null; st.bestScoreDate = null; }
+      d.stats[g][level] = st;
     }
   }
   for (const g of Object.keys(d.saves)) if (!GAMES.includes(g)) delete d.saves[g];
@@ -157,9 +166,12 @@ function clean(data) {
     if (!Number.isInteger(day) || day < 1 || !isObj(x)) continue;
     days[day] = { stars: Math.min(3, Math.max(1, Math.round(Number(x.stars)) || 1)), best: whole(x.best) };
   }
+  // Külön helye van a félbehagyott rendes és a napi pályának (a 0.14.1-ig közös volt), hogy ne írják felül egymást.
+  const kept = [gm.saveDaily, gm.save].filter((x) => isObj(x) && Number.isInteger(x.n) && isObj(x.st));
   d.gems = {
     levels: gemLevels,
-    save: isObj(gm.save) && Number.isInteger(gm.save.n) && isObj(gm.save.st) ? gm.save : null,
+    save: kept.find((x) => x.n < DAILY_N) || null,
+    saveDaily: kept.find((x) => x.n >= DAILY_N) || null,
     gen,
     adj: Math.min(0.25, Math.max(-0.25, Number(gm.adj) || 0)),
     fails: { n: Number.isInteger(fails.n) ? fails.n : 0, count: Math.min(99, Math.max(0, Math.round(Number(fails.count)) || 0)) },
@@ -273,7 +285,11 @@ export function statsFor(game, level) {
   return (state.stats[game] && state.stats[game][level]) || emptyStats();
 }
 
-function today() { return new Date().toISOString().slice(0, 10); }
+// A mai nap a telefon saját ideje szerint, ÉÉÉÉ-HH-NN alakban.
+export function today() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
 
 // Egy befejezett parti rögzítése a saját fokozatán. Visszaadja, mely rekordok dőltek meg.
 export function recordResult(game, level, { won, time, moves, score }) {
@@ -361,16 +377,20 @@ export function recordGems(n, stars, score) {
   persist();
 }
 
-export function getGemsSave() { return state.gems.save; }
+// A félbehagyott pálya. `n` a pálya száma: a napi pályának külön helye van.
+const gemsSlot = (n) => (n >= DAILY_N ? 'saveDaily' : 'save');
+
+export function getGemsSave(n = 1) { return state.gems[gemsSlot(n)]; }
 
 export function putGemsSave(data) {
-  state.gems.save = data;
+  state.gems[gemsSlot(data.n)] = data;
   persist();
 }
 
-export function clearGemsSave() {
-  if (!state.gems.save) return;
-  state.gems.save = null;
+export function clearGemsSave(n) {
+  const slot = gemsSlot(n);
+  if (!state.gems[slot]) return;
+  state.gems[slot] = null;
   persist();
 }
 
@@ -433,8 +453,9 @@ export function recordDaily(day, stars, score) {
   const days = { ...daily.days, [day]: { stars: Math.max(stars, old ? old.stars : 0), best: Math.max(score, old ? old.best : 0) } };
   const keys = Object.keys(days).map(Number).sort((a, b) => a - b);
   for (const key of keys.slice(0, Math.max(0, keys.length - DAYS_KEEP))) delete days[key];
-  const now = daily.last === day ? daily.now : daily.last === day - 1 ? daily.now + 1 : 1;
-  state.gems.daily = { ...daily, days, now, best: Math.max(now, daily.best), last: day };
+  // Ha a telefon dátuma visszalépett (utazás, óraállítás), egy korábbi nap nem ronthatja el a sorozatot.
+  const now = daily.last >= day ? daily.now : daily.last === day - 1 ? daily.now + 1 : 1;
+  state.gems.daily = { ...daily, days, now, best: Math.max(now, daily.best), last: Math.max(day, daily.last) };
   persist();
 }
 

@@ -134,8 +134,8 @@ const EN = {
   'Ez nem érvényes mentésfájl.': 'This is not a valid backup file.',
   'Ez a fájl nem ebből az alkalmazásból származik.': 'This file does not come from this app.',
   'Törlöd a statisztikát?': 'Clear the statistics?',
-  'Minden játék pontja, rekordja és sorozata nullázódik. Ezt nem lehet visszavonni.':
-    'The scores, records and streaks of every game are reset. This cannot be undone.',
+  'A pasziánszok és a sakk eredményei nullázódnak. Az Ékkövek csillagai megmaradnak. Ezt nem lehet visszavonni.':
+    'The results of the solitaire games and chess are reset. Your stars in Gems stay. This cannot be undone.',
   'Törlés': 'Clear',
 
   // Statisztika
@@ -150,7 +150,7 @@ const EN = {
 
   // Sakk
   'Sakk': 'Chess',
-  'Gép ellen, vagy ketten egy telefonon': 'Against the computer, or two on one phone',
+  'Gép ellen, vagy ketten': 'Play the computer or a friend',
   'Sakktábla': 'Chessboard',
   'Gép ellen': 'Against the computer',
   'Két játékos': 'Two players',
@@ -305,6 +305,7 @@ const EN = {
   // Frissítés
   'Új verzió érhető el': 'A new version is available',
   'Frissítés': 'Update',
+  'Később': 'Later',
 
   // Lapok (képernyőolvasónak)
   'pikk': 'spades',
@@ -325,6 +326,6 @@ export function setLang(value) {
 // A szöveg a választott nyelven. A {0}, {1}… helyére a további paraméterek kerülnek.
 export function t(text, ...args) {
   let out = lang === 'en' && Object.hasOwn(EN, text) ? EN[text] : text;
-  args.forEach((value, k) => { out = out.replace('{' + k + '}', String(value)); });
+  args.forEach((value, k) => { out = out.replace('{' + k + '}', () => String(value)); });
   return out;
 }

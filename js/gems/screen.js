@@ -74,7 +74,17 @@ function goalChips(level) {
 
 // ---------- Pályaválasztó ----------
 
+// Van-e félbehagyott mai napi pálya (egy korábbi napé már nem folytatható).
+function dailySaved() {
+  const n = DAILY_BASE + dayNumber();
+  const save = store.getGemsSave(n);
+  return Boolean(save) && save.n === n;
+}
+
+let resumeDaily = 0;   // a Szabályokból visszatérve ez a napi pálya folytatódik, akkor is, ha közben elmúlt éjfél
+
 function mapScreen(ctx) {
+  resumeDaily = 0;
   const unlocked = store.gemsUnlocked(Infinity);
   const save = store.getGemsSave();
   const totals = store.gemsTotals();
@@ -126,7 +136,7 @@ function mapScreen(ctx) {
   if (dailyOpen) prepare(DAILY_BASE + today);
   const dailyState = !dailyOpen ? t('A {0}. pálya után nyílik meg', DAILY_FROM)
     : todays ? t('Mára megvan – holnap új jön')
-      : save && save.n === DAILY_BASE + today ? t('Folytasd a mai pályát') : t('A mai pálya vár rád');
+      : dailySaved() ? t('Folytasd a mai pályát') : t('A mai pálya vár rád');
   const streak = store.gemsStreak();
   const strip = h('div', { class: 'g-strip' },
     h('button', {
@@ -153,7 +163,7 @@ function mapScreen(ctx) {
   const current =byNumber.get(unlocked) || nodes[nodes.length - 1];
   requestAnimationFrame(() => { if (current.isConnected) current.scrollIntoView({ block: 'center' }); });
 
-  return h('div', { class: 'screen gems' },
+  const screen = h('div', { class: 'screen gems' },
     gemSprite(),
     h('header', { class: 'topbar' },
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Vissza', onclick: () => ctx.back() }, '‹'),
@@ -165,6 +175,12 @@ function mapScreen(ctx) {
       gotNote,
       h('p', { class: 'g-lead' }, 'Cserélj meg két szomszédos követ, hogy legalább három egyforma kerüljön egy sorba.'),
       h('div', { class: 'g-map' }, nodes, divider, more))));
+
+  // Ha az app másnap ezen a képernyőn ébred fel, a napi pálya kártyája frissüljön.
+  const onShow = () => { if (document.visibilityState === 'visible' && dayNumber() !== today) ctx.rerender(); };
+  document.addEventListener('visibilitychange', onShow);
+  screen.cleanup = () => document.removeEventListener('visibilitychange', onShow);
+  return screen;
 }
 
 // ---------- Várakozás egy gyártott pályára ----------
@@ -256,7 +272,7 @@ function playLevel(ctx, n, level) {
     h('header', { class: 'hud' },
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Pályák', onclick: () => toMap() }, '‹'),
       h('div', { class: 'title' }, h('b', null, name), h('small', null, goalText(level))),
-      h('button', { class: 'icon-btn help', type: 'button', 'aria-label': 'Szabályok', onclick: () => ctx.go('rules/gems') }, '?')),
+      h('button', { class: 'icon-btn help', type: 'button', 'aria-label': 'Szabályok', onclick: () => { resumeDaily = daily ? n : 0; ctx.go('rules/gems'); } }, '?')),
     h('div', { class: 'g-info' },
       movesBox,
       h('div', { class: 'g-mid' },
@@ -697,7 +713,7 @@ function playLevel(ctx, n, level) {
       return null;
     }
     over = true;
-    store.clearGemsSave();
+    store.clearGemsSave(n);
     if (outcome === 'lost') {
       // Ha csak a lépések fogytak el, és van +3 lépés a készletben, előbb azt ajánlja fel:
       // a vesztés akkor számít, ha a játékos nem kéri (vagy közben kilép).
@@ -756,6 +772,7 @@ function playLevel(ctx, n, level) {
       return;
     }
     aim(false);
+    select(-1);   // még a keverés előtt: utána már másik kő állna a kijelölt helyen
     const steps = kind === 'moves' ? addMoves(st, 3) : useShuffle(st);
     if (!steps) {
       banner(t(kind === 'moves' ? 'Ezen a pályán több lépés már nem kérhető' : 'Most nem lehet keverni'), 'small');
@@ -974,7 +991,7 @@ function playLevel(ctx, n, level) {
   }
 
   function winDialog({ stars, score, record, best, info, prize }) {
-    const opened = n === LEVELS.length;   // az utolsó kézzel tervezett pálya: innen a végtelen mód jön
+    const opened = n === LEVELS.length && info && info.fresh;   // az utolsó kézzel tervezett pálya: innen a végtelen mód jön
     let note = '';
     if (daily) note = t('Napi sorozat: {0} nap', store.gemsDaily().now);
     else if (info && info.fresh) {
@@ -1032,8 +1049,8 @@ function playLevel(ctx, n, level) {
     clearHint();
     aim(false);
     abandonAttempt(n);   // ha itt félbemaradt egy próbálkozás (kilépés, újrakezdés), az vesztésnek számít
-    const save = store.getGemsSave();
-    if (save && save.n === n) store.clearGemsSave();
+    const save = store.getGemsSave(n);
+    if (save && save.n === n) store.clearGemsSave(n);
     // A gyártott pályán a kezdőállás azok közül kerül ki, amelyekből a gép a lépéskereten belül nyert.
     const seeds = level.seeds || [];
     const seed = seeds.length ? seeds[newSeed() % seeds.length] : newSeed();
@@ -1049,7 +1066,9 @@ function playLevel(ctx, n, level) {
 
   async function again() {
     if (busy) return;
-    if (!over && st.used > 0) {
+    // Mentés akkor van, ha a próbálkozás már elkezdődött (lépéssel vagy segítséggel).
+    const begun = store.getGemsSave(n);
+    if (!over && begun && begun.n === n) {
       // Új pályán a feladás vesztésnek számít: erről előre szól.
       const costly = !daily && !store.gemsLevel(n) && store.gemsStreak().now > 0;
       const text = costly ? 'A mostani állás elvész, és a győzelmi sorozatod megszakad.' : 'A mostani állás elvész.';
@@ -1082,7 +1101,7 @@ function playLevel(ctx, n, level) {
   resizer.observe(areaEl);
 
   // Félbehagyott pálya folytatása, különben új kezdés a cél bemutatásával.
-  const save = store.getGemsSave();
+  const save = store.getGemsSave(n);
   const restored = save && save.n === n ? restoreGame(level, save.st) : null;
   if (restored) {
     st = restored;
@@ -1111,7 +1130,10 @@ export function gemsScreen(ctx, arg) {
   const unlocked = store.gemsUnlocked(Infinity);
   // A napi pálya csak a saját címén érhető el, és mindig a mai.
   const daily = arg === 'daily';
-  const n = daily ? (unlocked > DAILY_FROM ? DAILY_BASE + dayNumber() : NaN) : Number(arg);
+  const kept = daily && resumeDaily ? store.getGemsSave(resumeDaily) : null;
+  const again = kept && kept.n === resumeDaily && levelFor(resumeDaily) ? resumeDaily : 0;
+  resumeDaily = 0;
+  const n = daily ? (unlocked > DAILY_FROM ? again || DAILY_BASE + dayNumber() : NaN) : Number(arg);
   if (Number.isInteger(n) && n >= 1 && (daily || n <= unlocked)) {
     const level = levelFor(n);
     return level ? playLevel(ctx, n, level) : makingScreen(ctx, n);
@@ -1122,5 +1144,5 @@ export function gemsScreen(ctx, arg) {
 // A főmenü csempéjéhez: hány csillag van meg, és van-e félbehagyott pálya.
 export function gemsProgress() {
   const totals = store.gemsTotals();
-  return { stars: totals.stars, max: Math.max(LEVELS.length, totals.top) * 3, saved: Boolean(store.getGemsSave()) };
+  return { stars: totals.stars, max: Math.max(LEVELS.length, totals.top) * 3, saved: Boolean(store.getGemsSave()) || dailySaved() };
 }

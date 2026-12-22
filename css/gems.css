@@ -290,6 +290,12 @@
 .gem.hint.to-d > svg { animation: g-nudge-y 0.65s ease-in-out infinite; --dir: 1; }
 .gem.hint.to-u > svg { animation: g-nudge-y 0.65s ease-in-out infinite; --dir: -1; }
 
+/* Animáció nélkül a tippet mozgás helyett keret jelzi. */
+.g-frame[data-anim="off"] .gem.hint::after { content: ""; position: absolute; inset: 2%; border-radius: 24%; border: 3px solid var(--gold); }
+@media (prefers-reduced-motion: reduce) {
+  .gem.hint::after { content: ""; position: absolute; inset: 2%; border-radius: 24%; border: 3px solid var(--gold); }
+}
+
 .g-frame[data-anim="off"] .gem,
 .g-frame[data-anim="off"] .gem svg { transition: none; animation: none; }
 
@@ -380,6 +386,7 @@
 .fx-pts {
   position: absolute;
   z-index: 2;
+  transform: translate(-50%, -60%);
   font-weight: 700;
   font-size: calc(var(--cell) * 0.42);
   white-space: nowrap;
@@ -398,6 +405,7 @@
   position: absolute;
   left: 50%;
   top: 44%;
+  transform: translate(-50%, -50%);   /* kikapcsolt animációnál is középen áll */
   z-index: 6;
   rotate: -5deg;
   color: #ffdf86;
