@@ -19,6 +19,7 @@ function defaults() {
       leftHanded: false,
       anim: 'normal',     // off | fast | normal
       sound: true,
+      silentToo: false,   // iPhone: némított telefonon is szóljon
       vibrate: true,
       showTimer: true,
       showScore: true,

@@ -9,6 +9,7 @@ import { playScreen } from './play.js';
 import { chessScreen } from './chess/screen.js';
 import { gemsScreen } from './gems/screen.js';
 import { rulesScreen } from './rules.js';
+import { initSound } from './sound.js';
 
 const TABLE_COLORS = { green: '#0f4230', blue: '#15375f', red: '#50161f', dark: '#171a1f' };
 
@@ -32,6 +33,8 @@ applyTheme();
 
 // iPhone-on a gombok lenyomott állapota (:active) csak akkor látszik, ha az oldal figyeli az érintést.
 document.addEventListener('touchstart', () => {}, { passive: true });
+
+initSound(() => store.get().settings);
 
 // ---------- Képernyők ----------
 

@@ -242,6 +242,7 @@ Minden telefonnak saját pontjai és rekordjai vannak, a kettő nem látja egym�
 | 16 | Ékkövek: 2×2-es egyezés és üstökös, a pályák újramérésével — **kész, fent van (0.13.0)** | négyzetből üstökös lesz és célba talál; a pályák nyerési aránya nem változott |
 | 17 | Új kinézet az egész appban: fa, filc és sárgaréz játékasztal; az Ékkövek ékszerdobozban; a nyitott ablak nem marad ott Vissza gombra — **kész, fent van (0.14.0)** | minden képernyő az új rendszert használja; álló és fekvő nézetben, magyarul és angolul, mind a négy asztalszínnel kifér |
 | 18 | Átnézés hibákra az egész appban (0.14.2): mind a hét játék kedvencnek jelölhető; a napi pálya külön mentési helyet kapott; nincs hamis győzelem automata befejezés közben; pontosabb elakadás-jelzés; dupla koppintás-védelem; sakkban a gyalogátváltozás ablaka nem záródik be magától — **kész, fent van (0.14.2)** | minden javítás kipróbálva a gépen; a régi mentések megmaradnak |
+| 19 | Hang iPhone-on (0.14.3): minden érintés bekapcsolja a hangkimenetet, erősebb hangok, és beállítás, hogy némított telefonon is szóljon — **kész, fent van (0.14.3)** | valódi iPhone-on hallható |
 
 ## 9. Kipróbálás
 

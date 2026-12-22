@@ -111,6 +111,8 @@ const EN = {
   'Normál': 'Normal',
   'Játék közben': 'During play',
   'Hang': 'Sound',
+  'Hang némított telefonon is': 'Sound even when the phone is muted',
+  'Közben a telefonon szóló zene elhallgathat': 'Music playing on the phone may stop',
   'Rezgés': 'Vibration',
   'iPhone-on nem működik': 'Does not work on iPhone',
   'Időmérő': 'Timer',

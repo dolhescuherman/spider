@@ -7,6 +7,7 @@ import { LANGUAGES, getLang, t } from './i18n.js';
 import { chessArt } from './chess/pieces.js';
 import { gemsArt } from './gems/art.js';
 import { gemsProgress } from './gems/screen.js';
+import { canPlaySilenced, soundChanged } from './sound.js';
 import { APP_VERSION, GAME_INFO, LEVELS, gameArt, starIcon } from './catalog.js';
 
 function topbar(ctx, title) {
@@ -123,19 +124,19 @@ export function seg(current, choices, onPick, classFor) {
   return wrap;
 }
 
-function toggle(key, label) {
+function toggle(key, label, after) {
   return h('label', { class: 'switch' },
     h('input', {
       type: 'checkbox',
       checked: Boolean(store.get().settings[key]),
       'aria-label': label,
-      onchange: (e) => store.setSetting(key, e.target.checked),
+      onchange: (e) => { store.setSetting(key, e.target.checked); if (after) after(); },
     }),
     h('span'));
 }
 
-function toggleRow(key, label, hint) {
-  return row(label, hint, toggle(key, label));
+function toggleRow(key, label, hint, after) {
+  return row(label, hint, toggle(key, label, after));
 }
 
 async function exportToFile() {
@@ -228,7 +229,9 @@ export function settingsScreen(ctx) {
         [['off', 'Ki'], ['fast', 'Gyors'], ['normal', 'Normál']],
         (v) => store.setSetting('anim', v)))),
     group('Játék közben',
-      toggleRow('sound', 'Hang'),
+      // Bekapcsoláskor egy rövid minta szól, így rögtön hallatszik, hogy működik-e.
+      toggleRow('sound', 'Hang', null, soundChanged),
+      canPlaySilenced() ? toggleRow('silentToo', 'Hang némított telefonon is', 'Közben a telefonon szóló zene elhallgathat', soundChanged) : null,
       toggleRow('vibrate', 'Rezgés', 'iPhone-on nem működik'),
       toggleRow('showTimer', 'Időmérő'),
       toggleRow('showScore', 'Pontszám')),
