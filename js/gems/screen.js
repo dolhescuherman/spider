@@ -236,6 +236,7 @@ function playLevel(ctx, n, level) {
   let cell = 40;
   let ptr = null;
   let hintTimer = 0;
+  let nice = 0;              // hányadik legkisebb láncreakciónál tartunk (a dicséret ritkításához)
   let hintEls = [];
   let sparks = 0;
   let openModal = null;
@@ -471,6 +472,12 @@ function playLevel(ctx, n, level) {
 
   // ---------- A motor lépéseinek lejátszása ----------
 
+  // Nem minden láncreakció kap dicséretet: a legkisebb (Szép!) csak minden második, a legnagyobb egy láncban egyszer.
+  function praise(combo) {
+    if (!PRAISE[combo] || (combo === 2 && nice++ % 2)) return;
+    banner(t(PRAISE[combo]), 'praise');
+  }
+
   function showClear(step) {
     // Amit egy üstökös talál el, az csak a becsapódáskor tűnik el (addig repül a fénypont).
     const flights = step.effects.filter((e) => e.t === 'comet' && e.to >= 0);
@@ -537,7 +544,7 @@ function playLevel(ctx, n, level) {
     for (const m of step.made) born(addGem(m, m.i));
     view.score += step.gain;
     step.got.forEach((count, c) => { view.collected[c] += count; });
-    if (step.combo >= 2) banner(t(PRAISE[Math.min(step.combo, PRAISE.length - 1)]), 'praise');
+    praise(step.combo);
     feedback(step.effects.length ? 'blast' : 'pop', settings, step.combo);
     hud();
   }
@@ -545,7 +552,7 @@ function playLevel(ctx, n, level) {
   async function showFall(step) {
     let longest = 0;
     const duration = (dist) => {
-      const ms = Math.round(Math.min(520, 110 + 62 * dist) * speed);
+      const ms = Math.round(Math.min(340, 80 + 40 * dist) * speed);
       if (ms > longest) longest = ms;
       return ms + 'ms';
     };
@@ -576,7 +583,7 @@ function playLevel(ctx, n, level) {
         put(el, to);
       }
     }
-    await sleep(longest + 40 * speed);
+    await sleep(longest + 20 * speed);
   }
 
   async function showShuffle(step) {
